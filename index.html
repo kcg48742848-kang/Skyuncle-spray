@@ -207,10 +207,17 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--focus); outline-off
 .entry .amt{font-variant-numeric:tabular-nums; font-size:17px; font-weight:800; color:var(--amt); white-space:nowrap;}
 .entry .r2{font-size:14.5px; color:var(--sub); margin-top:4px; line-height:1.5; overflow-wrap:anywhere;}
 .entry .pending{font-size:12.5px; color:var(--amber); font-weight:700; margin-top:4px;}
-.entry .x{
-  flex:none; width:44px; height:44px; border:1px solid var(--line); border-radius:12px;
-  background:var(--card); color:var(--sub); font-size:18px; line-height:1; font-family:inherit;
+.entry .acts{flex:none; display:flex; flex-direction:column; gap:6px;}
+.entry .acts button{
+  width:42px; height:42px; border:1px solid var(--line); border-radius:11px;
+  background:var(--card); color:var(--sub); font-size:17px; line-height:1; font-family:inherit;
 }
+.entry .acts .ed{font-size:18px;}
+#editnote{
+  margin-top:14px; background:#fff7e6; border:1.5px solid var(--amber); color:#5a3d00;
+  border-radius:12px; padding:11px 13px; font-size:15px; font-weight:700; line-height:1.5;
+}
+#editnote[hidden]{display:none;}
 .empty{text-align:center; color:var(--sub); font-size:15px; padding:24px 0; line-height:1.6;}
 .monthbar{display:flex; gap:8px; align-items:center; margin-bottom:10px; flex-wrap:wrap;}
 .monthbar .ghost{flex:none; min-width:52px; padding:0;}
@@ -234,7 +241,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--focus); outline-off
   max-height:92vh; max-height:92dvh; overflow-y:auto; margin-top:2vh;
 }
 #certbody{overflow-x:auto; -webkit-overflow-scrolling:touch; background:#fff; border-radius:10px;}
-#certbody .cert-document{min-width:500px;}
+.cert-fit{overflow:hidden; background:#fff;}
 #certview .sheet .cta{margin-top:0; flex:1; display:flex; align-items:center; justify-content:center; text-decoration:none; min-height:54px; font-size:17px;}
 
 .toast{
@@ -356,7 +363,9 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--focus); outline-off
     </div>
 
     <div id="form-error" role="alert" hidden></div>
+    <div id="editnote" hidden>✏️ 기록을 고치는 중입니다. 값을 고치고 <b>수정 저장</b>을 누르세요.</div>
     <button class="cta" id="save">일지에 기록</button>
+    <button class="cta plain" id="canceledit" style="display:none;">수정 취소</button>
   </section>
 
   <section>
@@ -394,6 +403,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--focus); outline-off
     <div id="certbody"></div>
     <div style="display:flex; gap:8px; margin-top:14px;">
       <a id="certdl" class="cta" download>💾 확인서 파일 저장</a>
+      <button class="cta plain" id="certzoom">🔍 크게 보기</button>
       <button class="cta plain" id="certclose">닫기</button>
     </div>
     <p style="font-size:14px; color:var(--sub); margin-top:10px; text-align:center; line-height:1.5;">저장을 누르면 확인서 파일이 내려받아져요. 받은 파일을 열어 인쇄하면 됩니다.</p>
@@ -411,7 +421,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 import {
   initializeFirestore, getFirestore, persistentLocalCache, persistentSingleTabManager,
-  collection, doc, addDoc, deleteDoc, onSnapshot, getDocs, query, orderBy, serverTimestamp
+  collection, doc, addDoc, deleteDoc, updateDoc, onSnapshot, getDocs, query, orderBy, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
 /* ── 파이어베이스 설정 (공개되어도 되는 값. 개인정보는 여기 없음) ── */
@@ -442,6 +452,14 @@ const won = n => (Math.round(Number(n) || 0)).toLocaleString('ko-KR');
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const RATE = 50;
 const rateOf = (sup, pest) => sup === 'Y' ? (pest === 'Y' ? 0.8 : 0.7) : 0;
+/* 저장된 값이 아니라 입력값(면적·기타·지원여부·농약구입)으로 다시 계산한다.
+   평당 50원(100원 반올림), 지원금 = 총금액 x 70/80%(100원 반올림), 자부담 = 총금액 - 지원금 (기타금액 포함) */
+function amounts(e){
+  const base = Math.round((Number(e.area) || 0) * RATE / 100) * 100;
+  const sub = Math.round(base * rateOf(e.sup, e.pest) / 100) * 100;
+  const total = base + (Number(e.etc) || 0);
+  return { base, sub, total, self: total - sub };
+}
 const norm = s => String(s == null ? '' : s).replace(/\s/g, '');
 
 function localDate(d){
@@ -546,6 +564,7 @@ let fromCache = true, hasPending = false;
 let picked = null, supV = 'Y', pestV = 'N', selMode = false;
 const selIds = new Set();
 let delId = null;
+let editId = null;      // 고치는 중인 기록 _id (없으면 새로 쓰는 중)
 let certUrl = null;
 let lastFocus = null;
 
@@ -786,6 +805,58 @@ $('area').addEventListener('input', calc);
 $('etc').addEventListener('input', calc);
 $('wdate').addEventListener('change', () => { if(picked) showFarmerInfo(picked); });
 
+/* ══ 기록 수정 (✏️) ══ */
+function setCrop(v){
+  const sel = $('crop');
+  const val = String(v || '');
+  if(!val) return;
+  if(![...sel.options].some(o => o.value === val)){
+    const o = document.createElement('option');
+    o.value = val; o.textContent = val;
+    sel.appendChild(o);
+  }
+  sel.value = val;
+}
+function startEdit(id){
+  const e = ENTRIES.find(x => String(x._id) === String(id));
+  if(!e) return;
+  clearError();
+  editId = String(id);
+  const fm = (e.fid ? FARMER_BY_ID.get(String(e.fid)) : null) || FARMERS.find(f => f.name === e.name) || null;
+  picked = fm;
+  $('wdate').value = e.date || localDate();
+  $('fname').value = e.name || '';
+  if(fm) showFarmerInfo(fm);
+  else { $('finfo').style.display = 'none'; $('finfo').classList.remove('over'); }
+  $('area').value = String(Number(e.area) || 0);
+  setCrop(e.crop);
+  $('etc').value = Number(e.etc) > 0 ? String(Number(e.etc)) : '';
+  $('memo').value = e.memo || '';
+  supV = e.sup === 'N' ? 'N' : 'Y';
+  pestV = (supV === 'Y' && e.pest === 'Y') ? 'Y' : 'N';
+  syncPest();
+  calc();
+  $('save').textContent = '수정 저장';
+  $('canceledit').style.display = 'block';
+  $('editnote').hidden = false;
+  const sec = $('save').closest('section');
+  if(sec && sec.scrollIntoView) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function exitEdit(silent){
+  editId = null;
+  $('save').textContent = '일지에 기록';
+  $('canceledit').style.display = 'none';
+  $('editnote').hidden = true;
+  if(!silent){
+    clearError();
+    $('fname').value = ''; picked = null;
+    $('finfo').style.display = 'none'; $('finfo').classList.remove('over');
+    $('area').value = ''; $('etc').value = ''; $('memo').value = '';
+    $('calc').style.display = 'none';
+  }
+}
+$('canceledit').onclick = () => { exitEdit(false); showToast('수정을 취소했어요.'); };
+
 /* ══ 기록 저장 ══ */
 $('save').addEventListener('click', async () => {
   clearError();
@@ -812,25 +883,33 @@ $('save').addEventListener('click', async () => {
     crop: $('crop').value,
     area, sup: supV, pest: pestV,
     etc: etc, memo: $('memo').value.trim(),
-    total: base + etc, sub, self: base + etc - sub,
-    createdAt: serverTimestamp()
+    total: base + etc, sub, self: base + etc - sub
   };
 
   const btn = $('save');
+  const wasEdit = editId;
   btn.disabled = true;
   btn.textContent = '저장 중…';
   try{
-    await addDoc(collection(db, 'entries'), entry);
+    if(wasEdit){
+      entry.updatedAt = serverTimestamp();
+      await updateDoc(doc(db, 'entries', String(wasEdit)), entry);
+    }else{
+      entry.createdAt = serverTimestamp();
+      await addDoc(collection(db, 'entries'), entry);
+    }
+    exitEdit(true);
     $('fname').value = ''; picked = null;
     $('finfo').style.display = 'none'; $('finfo').classList.remove('over');
     $('area').value = ''; $('etc').value = ''; $('memo').value = '';
     $('calc').style.display = 'none';
-    showToast(navigator.onLine === false ? '📥 저장했어요 (연결되면 올라갑니다)' : '✅ 기록됐어요');
+    if(wasEdit) showToast('✏️ 기록을 고쳤어요');
+    else showToast(navigator.onLine === false ? '📥 저장했어요 (연결되면 올라갑니다)' : '✅ 기록됐어요');
   }catch(err){
-    showError('저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.');
+    showError(wasEdit ? '고친 내용을 저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.' : '저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.');
   }finally{
     btn.disabled = false;
-    btn.textContent = '일지에 기록';
+    btn.textContent = editId ? '수정 저장' : '일지에 기록';
   }
 });
 
@@ -852,7 +931,7 @@ function render(){
 
   const me = es.filter(e => String(e.date || '').indexOf(ym) === 0);
   const ka = me.reduce((s, e) => s + (Number(e.area) || 0), 0);
-  const kt = me.reduce((s, e) => s + (Number(e.total) || 0), 0);
+  const kt = me.reduce((s, e) => s + amounts(e).total, 0);
   $('k-cnt').innerHTML = me.length + '<small>건</small>';
   $('k-area').innerHTML = Math.round(ka).toLocaleString() + '<small>평</small>';
   $('k-total').textContent = won(kt) + '원';
@@ -866,10 +945,11 @@ function render(){
 
   let ca = 0, ct = 0;
   list.innerHTML = es.map(e => {
+    const a = amounts(e);
     ca += Number(e.area) || 0;
-    ct += Number(e.total) || 0;
+    ct += a.total;
     const supTxt = e.sup === 'Y'
-      ? ('지원 ' + (e.pest === 'Y' ? '80' : '70') + '% · 지원금 ' + won(e.sub) + ' · 자부담 ' + won(e.self))
+      ? ('지원 ' + (e.pest === 'Y' ? '80' : '70') + '% · 지원금 ' + won(a.sub) + ' · 자부담 ' + won(a.self))
       : '일반방제';
     const r2 = esc(e.date) + ' · ' + supTxt
       + (Number(e.etc) > 0 ? ' · 기타 ' + won(e.etc) : '')
@@ -881,16 +961,18 @@ function render(){
           ? '<label class="ckwrap"><input type="checkbox" class="ck" data-id="' + id + '"'
             + (selIds.has(String(e._id)) ? ' checked' : '')
             + ' aria-label="' + esc(e.name) + ' ' + esc(e.date) + ' 선택"></label>'
-          : '')
+          : '<div class="acts">'
+            + '<button type="button" class="ed" data-id="' + id + '" aria-label="' + esc(e.name) + ' ' + esc(e.date) + ' 기록 수정">✏️</button>'
+            + '<button type="button" class="x" data-id="' + id + '" aria-label="' + esc(e.name) + ' ' + esc(e.date) + ' 기록 삭제">✕</button>'
+          + '</div>')
       + '<div class="body">'
       +   '<div class="r1">'
       +     '<span class="name">' + esc(e.name) + ' <span>' + esc(e.crop) + ' · ' + Math.round(Number(e.area) || 0).toLocaleString() + '평</span></span>'
-      +     '<span class="amt">' + won(e.total) + '원</span>'
+      +     '<span class="amt">' + won(a.total) + '원</span>'
       +   '</div>'
       +   '<div class="r2">' + r2 + '</div>'
       +   pending
       + '</div>'
-      + (selMode ? '' : '<button type="button" class="x" data-id="' + id + '" aria-label="' + esc(e.name) + ' ' + esc(e.date) + ' 기록 삭제">✕</button>')
       + '</div>';
   }).join('');
 
@@ -900,6 +982,7 @@ function render(){
   $('s-total').textContent = won(ct);
 
   list.querySelectorAll('.x').forEach(b => { b.onclick = () => askDel(b.dataset.id); });
+  list.querySelectorAll('.ed').forEach(b => { b.onclick = () => startEdit(b.dataset.id); });
   list.querySelectorAll('.ck').forEach(c => {
     c.onchange = () => {
       if(c.checked) selIds.add(String(c.dataset.id));
@@ -927,7 +1010,7 @@ function askDel(id){
   if(!e) return;
   delId = id;
   $('cfm-detail').innerHTML = '<b>' + esc(e.name) + '</b> · ' + esc(e.date) + '<br>'
-    + esc(e.crop) + ' · ' + Math.round(Number(e.area) || 0).toLocaleString() + '평 · ' + won(e.total) + '원';
+    + esc(e.crop) + ' · ' + Math.round(Number(e.area) || 0).toLocaleString() + '평 · ' + won(amounts(e).total) + '원';
   lastFocus = document.activeElement;
   $('cfm').style.display = 'flex';
   $('cfm-no').focus();
@@ -971,112 +1054,181 @@ function renderMkcert(){
   x.textContent = '📊 선택한 ' + n + '건 엑셀 확인서 저장';
 }
 
-/* ══ 확인서 (HTML 미리보기) ══ */
-function certHTML(e){
-  const rows = e.items.map((it, i) =>
-    '<tr><td>' + (i + 1) + '</td>'
-    + '<td>' + esc(String(it.date || '').slice(5).replace('-', '월 ')) + '일</td>'
-    + '<td>' + esc(it.crop) + '</td>'
-    + '<td style="text-align:right">' + Math.round(Number(it.area) || 0).toLocaleString() + '</td>'
-    + '<td style="text-align:right">' + won(it.total) + '</td>'
-    + '<td style="text-align:right">' + won(it.self) + ' / ' + won(it.sub) + '</td></tr>').join('');
-  const LB = 'background:#eaf3ec; color:#1b4a33; font-weight:600; padding:6px 8px;';
-  const TB = 'border:1px solid #b9cdc0; padding:6px 8px;';
-  return '<div class="cert-document" style="font-family:Pretendard,sans-serif; max-width:560px; margin:0 auto; padding:22px; color:#111; background:#fff;">'
-  + '<div style="background:linear-gradient(155deg,#1b4a33,#123524); color:#fff; border-radius:12px; padding:16px 18px;">'
-  +   '<div style="font-size:11px; letter-spacing:2px; color:#9ccdb2;">SKY UNCLE · 스카이엉클</div>'
-  +   '<h1 style="font-family:inherit; font-weight:700; font-size:23px; letter-spacing:2px; margin-top:4px;">드론 항공방제 완료 확인서</h1>'
-  + '</div>'
-  + '<table style="width:100%; border-collapse:collapse; margin-top:14px; font-size:13px; table-layout:fixed;" cellpadding="7">'
-  +   '<tr><td style="' + LB + TB + ' width:22%;">농업인(대표자)</td><td style="font-weight:700; word-break:break-all;' + TB + '">' + esc(e.name) + '</td>'
-  +       '<td style="' + LB + TB + ' width:20%;">연락처(H·P)</td><td style="word-break:break-all;' + TB + '">' + esc(e.tel) + '</td></tr>'
-  +   '<tr><td style="' + LB + TB + '">주 소</td><td colspan="3" style="' + TB + '">' + esc(e.addr) + '</td></tr>'
-  +   '<tr><td style="' + LB + TB + '">작업면적(평)</td><td style="text-align:right;' + TB + '">' + Math.round(e.area).toLocaleString() + '</td>'
-  +       '<td style="' + LB + TB + '">지원여부(Y/N)</td><td style="text-align:center;' + TB + '">' + esc(e.sup) + '</td></tr>'
-  +   '<tr><td style="' + LB + TB + '">총금액(원)</td><td style="text-align:right; font-weight:700;' + TB + '">' + won(e.total) + '</td>'
-  +       '<td style="' + LB + TB + '">지원금(원)</td><td style="text-align:right;' + TB + '">' + (e.sup === 'Y' ? won(e.sub) : '0') + '</td></tr>'
-  +   '<tr><td style="' + LB + TB + '">자부담(원)</td><td style="text-align:right; font-weight:700;' + TB + '">' + won(e.self) + '</td>'
-  +       '<td style="' + LB + TB + ' font-size:11px;">' + esc(e.rateNote) + '</td><td style="font-size:11px; color:#555;' + TB + '">총금액−지원금</td></tr>'
-  +   '<tr><td style="' + LB + TB + '">방제작업단</td><td style="font-weight:700;' + TB + '">스카이엉클</td>'
-  +       '<td style="' + LB + TB + '">대표자 · 사업자번호</td><td style="' + TB + '">강창구 · 665-02-02094</td></tr>'
+/* ══════════ 확인서 : 대표님이 보내신 공식 양식 그대로 ══════════
+   원본 : 확인서_강명대_외1명_2026-12-14.xlsx (miniapps/skyuncle-spray/cert_template.py 안의 TEMPLATE_B64)
+   셀 구성·병합·문구·전결 결재란·직인 위치를 그 xlsx와 같게 옮긴 것. */
+const CERT_STAMP = 'data:image/png;base64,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';
+
+const CERT_CSS = `
+@page{ size:A4 portrait; margin:19mm 6.4mm; }
+.cert-sheet{ width:741px; box-sizing:border-box; background:#fff; color:#000;
+  font-family:'Malgun Gothic','맑은 고딕','Apple SD Gothic Neo','Noto Sans KR',sans-serif;
+  font-size:9.3pt; line-height:1.3; transform-origin:top left;
+  -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+.cert-sheet table{ width:100%; border-collapse:collapse; table-layout:fixed; }
+.cert-sheet td{ padding:0 4px; vertical-align:middle; overflow-wrap:anywhere; border:none; }
+.cert-sheet .ttl{ font-size:15.2pt; font-weight:700; text-align:center; }
+.cert-sheet .lb{ background:#f2f2f2; border:1px solid #000; font-weight:700; text-align:left; white-space:nowrap; }
+.cert-sheet .v{ border:1px solid #000; }
+.cert-sheet .v.n{ text-align:right; }
+.cert-sheet .th td{ background:#f2f2f2; border:1px solid #000; font-weight:700; text-align:center; white-space:nowrap; }
+.cert-sheet .dr td{ border:1px solid #000; text-align:center; font-size:9.3pt; }
+.cert-sheet .sum td{ background:#f2f2f2; border:1px solid #000; text-align:center; font-weight:700; }
+.cert-sheet .cs{ font-size:8.5pt; line-height:1.6; vertical-align:top; text-align:left; white-space:pre-wrap; padding:0 4px; }
+.cert-sheet .r{ text-align:right; white-space:nowrap; }
+.cert-sheet .sg{ vertical-align:middle; text-align:left; white-space:nowrap; }
+.cert-sheet .sg .stamp{ float:right; width:1.7cm; height:1.7cm; margin:2px 2px 0 6px; }
+.cert-sheet .gov{ font-size:11.9pt; font-weight:700; white-space:nowrap; }
+.cert-sheet .bx{ border:1px solid #000; text-align:center; }
+.cert-sheet .c{ text-align:center; }
+@media print{ .cert-sheet{ width:100%; transform:none !important; } .cert-fit{ height:auto !important; width:auto !important; overflow:visible !important; margin:0 !important; } }
+`;
+
+const cnum = v => (Math.round(Number(v) || 0)).toLocaleString('ko-KR');
+
+function certConsent(year){
+  return '■ 개인정보 수집·이용 동의\n'
+    + '◦ 개인정보수집·이용 목적 : 보조사업 신청에 따른 대상자 선정\n'
+    + '◦ 개인정보수집·이용 항목 : 성명, 생년월일, 성별, 주소, 연락처, 농지원부·토지대장 등 경작지 현황, 농업경영체 등록 현황\n'
+    + '※ 유의사항 : 드론 항공방제 완료확인서를 허위 등 사실과 다르게 작성 제출 시 농업인 및 방제단 불이익 감수\n'
+    + '\n'
+    + '상기 본인(농업인)은 개인정보 수집·이용에(■동의함 / □동의하지 않음)며, ' + year + '년도 드론 항공방제 작업완료 사실을 확인합니다.';
+}
+
+/* d = { title, tel, addr, area, total, self, sub, dateTxt, year, rows:[{name,eup,ri,jibun,crop,area,total,self,sub}] } */
+function certSheet(d){
+  const body = d.rows.map(r =>
+    '<tr style="height:18.6pt"><td>' + esc(r.name) + '</td>'
+    + '<td>' + esc(r.eup) + '</td>'
+    + '<td>' + esc(r.ri) + '</td>'
+    + '<td>' + esc(r.jibun) + '</td>'
+    + '<td>' + esc(r.crop) + '</td>'
+    + '<td>' + cnum(r.area) + '</td>'
+    + '<td>' + cnum(r.total) + '</td>'
+    + '<td>' + cnum(r.self) + ' / ' + cnum(r.sub) + '</td></tr>').join('');
+
+  return '<style>' + CERT_CSS + '</style>'
+  + '<div class="cert-sheet">'
+  + '<table>'
+  + '<colgroup>'
+  +   '<col style="width:12.60%"><col style="width:9.24%"><col style="width:9.24%"><col style="width:13.43%">'
+  +   '<col style="width:10.91%"><col style="width:12.60%"><col style="width:12.60%"><col style="width:16.79%">'
+  +   '<col style="width:2.62%">'
+  + '</colgroup>'
+  + '<tr style="height:30.5pt"><td class="ttl" colspan="8">드론 항공방제 완료 확인서</td></tr>'
+  + '<tr style="height:6.9pt"><td colspan="8"></td></tr>'
+  + '<tr style="height:18.6pt">'
+  +   '<td class="lb" colspan="2">농업인(대표자)</td><td class="v" colspan="2">' + esc(d.title) + '</td>'
+  +   '<td class="lb" colspan="2">연락처(H·P)</td><td class="v" colspan="2">' + esc(d.tel) + '</td></tr>'
+  + '<tr style="height:18.6pt">'
+  +   '<td class="lb" colspan="2">주 소</td><td class="v" colspan="6">' + esc(d.addr) + '</td></tr>'
+  + '<tr style="height:18.6pt">'
+  +   '<td class="lb" colspan="2">작업면적(평)</td><td class="v n" colspan="2">' + cnum(d.area) + '</td>'
+  +   '<td class="lb" colspan="2">총금액(원)</td><td class="v n" colspan="2">' + cnum(d.total) + '</td></tr>'
+  + '<tr style="height:18.6pt">'
+  +   '<td class="lb" colspan="2">자부담(원)</td><td class="v n" colspan="2">' + cnum(d.self) + '</td>'
+  +   '<td class="lb" colspan="2">지원금(원)</td><td class="v n" colspan="2">' + cnum(d.sub) + '</td></tr>'
+  + '<tr style="height:18.6pt">'
+  +   '<td class="lb" colspan="2">방제작업단</td><td class="v" colspan="2">스카이엉클</td>'
+  +   '<td class="lb" colspan="2">대표자 / 사업자번호</td><td class="v" colspan="2">강창구 / 665-02-02094</td></tr>'
+  + '<tr style="height:8.4pt"><td colspan="8"></td></tr>'
+  + '<tr class="th" style="height:25.4pt">'
+  +   '<td>대표자</td><td>읍면</td><td>리</td><td>지번</td>'
+  +   '<td>재배작목</td><td>작업면적(평)</td><td>총금액</td><td>자부담 / 지원금</td></tr>'
+  + body
+  + '<tr class="sum" style="height:18.6pt">'
+  +   '<td colspan="5">합계 (' + d.rows.length + '명)</td>'
+  +   '<td>' + cnum(d.area) + '</td><td>' + cnum(d.total) + '</td>'
+  +   '<td>' + cnum(d.self) + ' / ' + cnum(d.sub) + '</td></tr>'
+  + '<tr style="height:8.4pt"><td colspan="8"></td></tr>'
+  + '<tr style="height:81.3pt"><td class="cs" colspan="8">' + certConsent(d.year) + '</td></tr>'
+  + '<tr style="height:5.1pt"><td colspan="8"></td></tr>'
+  + '<tr style="height:17pt"><td class="r" colspan="8">' + esc(d.dateTxt) + '</td></tr>'
+  + '<tr style="height:17pt"><td class="r" colspan="8">농업인(대표자) : ' + esc(d.title) + ' (인)</td></tr>'
+  + '<tr style="height:48.3pt"><td class="sg" colspan="8">방제작업단 : 스카이엉클 (인)'
+  +   '<img class="stamp" alt="스카이엉클 인장" src="' + CERT_STAMP + '"></td></tr>'
+  + '<tr style="height:8.4pt"><td colspan="8"></td></tr>'
+  + '<tr style="height:17pt">'
+  +   '<td class="gov" colspan="3">영월군수 귀하</td><td colspan="2"></td>'
+  +   '<td class="lb c" >담당자</td><td class="lb c">담당</td><td class="lb c">과장</td></tr>'
+  + '<tr style="height:35.6pt">'
+  +   '<td colspan="5"></td><td class="bx"></td><td class="bx">전결</td><td class="bx"></td></tr>'
+  + '<tr style="height:17pt">'
+  +   '<td colspan="5"></td><td class="bx" colspan="3"></td></tr>'
   + '</table>'
-  + '<table style="width:100%; border-collapse:collapse; margin-top:12px; font-size:12px;" cellpadding="6">'
-  +   '<tr><th style="background:#1b4a33; color:#fff; font-weight:600;' + TB + '">No</th>'
-  +       '<th style="background:#1b4a33; color:#fff; font-weight:600;' + TB + '">방제일자</th>'
-  +       '<th style="background:#1b4a33; color:#fff; font-weight:600;' + TB + '">재배작목</th>'
-  +       '<th style="background:#1b4a33; color:#fff; font-weight:600;' + TB + '">작업면적(평)</th>'
-  +       '<th style="background:#1b4a33; color:#fff; font-weight:600;' + TB + '">총금액</th>'
-  +       '<th style="background:#1b4a33; color:#fff; font-weight:600;' + TB + '">자부담 / 지원금</th></tr>'
-  +   rows
-  +   '<tr style="font-weight:700; background:#eaf3ec;"><td colspan="3" style="text-align:center;' + TB + '">합&nbsp;&nbsp;계</td>'
-  +   '<td style="text-align:right;' + TB + '">' + Math.round(e.area).toLocaleString() + '</td>'
-  +   '<td style="text-align:right;' + TB + '">' + won(e.total) + '</td>'
-  +   '<td style="text-align:right;' + TB + '">' + won(e.self) + ' / ' + won(e.sub) + '</td></tr>'
-  + '</table>'
-  + (e.jibun ? '<p style="margin-top:8px; font-size:12px; color:#444;">소재지: ' + esc(e.jibun) + '</p>' : '')
-  + '<div style="margin-top:18px; font-size:11px; color:#333; border:1px solid #b9cdc0; border-radius:10px; background:#f7faf8; padding:12px; line-height:1.6;">'
-  +   '■ 개인정보 수집·이용 동의<br>'
-  +   '◦ 개인정보수집·이용 목적 : 보조사업 신청에 따른 대상자 선정<br>'
-  +   '◦ 개인정보수집·이용 항목 : 성명, 생년월일, 성별, 주소, 연락처, 농지원부·토지대장 등 경작지 현황, 농업경영체 등록 현황<br>'
-  +   '※ 유의사항 : 드론 항공방제 완료확인서를 허위 등 사실과 다르게 작성 제출 시 농업인 및 방제단 불이익 감수<br><br>'
-  +   '상기 본인(농업인)은 개인정보 수집·이용에(<b>■동의함</b> / □동의하지 않음)며, ' + esc(e.year) + '년도 드론 항공방제 작업완료 사실을 확인합니다.'
-  + '</div>'
-  + '<p style="margin-top:20px; text-align:center; font-size:14px;">' + esc(e.today) + '</p>'
-  + '<table style="width:100%; margin-top:20px; font-size:13px;">'
-  +   '<tr><td style="padding:8px;">농업인(대표자) :&nbsp; ' + esc(e.name) + ' &nbsp;&nbsp;(인)</td>'
-  +       '<td style="padding:8px; text-align:right;">방제작업단 :&nbsp; 스카이엉클 &nbsp;&nbsp;(인)</td></tr>'
-  + '</table>'
-  + '<table style="width:100%; margin-top:16px; font-size:13px; border-collapse:collapse;" cellpadding="6">'
-  +   '<tr><td style="width:38%; text-align:center; font-size:16px; font-weight:700;">영월군수 귀하</td>'
-  +       '<td style="' + LB + TB + ' text-align:center;">담당자</td>'
-  +       '<td style="' + LB + TB + ' text-align:center;">담당</td>'
-  +       '<td style="' + LB + TB + ' text-align:center;">과장</td></tr>'
-  +   '<tr><td></td><td style="height:34px;' + TB + '"></td><td style="' + TB + '"></td><td style="text-align:center;' + TB + '">전결</td></tr>'
-  + '</table>'
-  + '<p style="margin-top:18px; text-align:center; font-size:10px; letter-spacing:2px; color:#9ccdb2;">— SKY UNCLE · 사업자 665-02-02094 —</p>'
   + '</div>';
 }
 
-function groupForCert(selected){
-  const es = selected.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
-  const first = es[0];
-  const fm = (first.fid ? FARMER_BY_ID.get(String(first.fid)) : null) || FARMERS.find(f => f.name === first.name) || {};
-  const area = es.reduce((s, e) => s + (Number(e.area) || 0), 0);
-  const total = es.reduce((s, e) => s + (Number(e.total) || 0), 0);
-  const sub = es.reduce((s, e) => s + (Number(e.sub) || 0), 0);
-  const rates = [...new Set(es.map(e => rateOf(e.sup, e.pest)))];
+/* 화면 폭에 맞춰 축소 (인쇄·저장 파일은 원래 크기 그대로) */
+function certFit(box, full){
+  const sheet = box.querySelector('.cert-sheet');
+  const wrap = box.querySelector('.cert-fit');
+  if(!sheet || !wrap) return;
+  const avail = box.clientWidth - 4;
+  if(!full && avail <= 0) return;          // 아직 화면에 안 붙었을 때
+  const k = full ? 1 : Math.min(1, avail / 741);
+  sheet.style.transform = 'scale(' + k + ')';
+  wrap.style.height = Math.round(sheet.offsetHeight * k) + 'px';
+  wrap.style.width = Math.round(741 * k) + 'px';
+  wrap.style.margin = full ? '0' : '0 auto';
+}
+
+/* ══ 확인서 만들기 : 고른 기록 → 양식 한 장 ══ */
+function certRows(es){
+  const groups = {};
+  es.forEach(e => {
+    const key = e.fid ? ('id:' + e.fid) : ('nm:' + e.name);
+    const g = groups[key] = groups[key] || { name: e.name, area: 0, total: 0, self: 0, sub: 0, crops: new Set(), fid: e.fid };
+    const a = amounts(e);
+    g.area += Number(e.area) || 0;
+    g.total += a.total;
+    g.self += a.self;
+    g.sub += a.sub;
+    if(e.crop) g.crops.add(e.crop);
+  });
+  return Object.values(groups).map(g => {
+    const fm = (g.fid ? FARMER_BY_ID.get(String(g.fid)) : null) || FARMERS.find(f => f.name === g.name) || {};
+    return {
+      name: g.name, eup: fm.eup || '', ri: fm.ri || '', jibun: fm.jibun || '', tel: fm.tel || '',
+      addr: ((fm.eup || '') + ' ' + (fm.addr || '')).trim(),
+      crop: [...g.crops].join('·'), area: g.area, total: g.total, self: g.self, sub: g.sub
+    };
+  });
+}
+
+function certDoc(rows, year){
+  const n = rows.length;
+  const sum = k => rows.reduce((s2, r) => s2 + (Number(r[k]) || 0), 0);
   const today = new Date();
   return {
-    name: first.name,
-    tel: fm.tel || '',
-    addr: ((fm.eup || '') + ' ' + (fm.addr || '')).trim(),
-    jibun: (fm.ri || fm.jibun) ? [fm.eup, fm.ri, fm.jibun].filter(Boolean).join(' ') : '',
-    sup: first.sup, pest: first.pest,
-    rateNote: rates.length === 1 ? ('평당 ' + Math.round(RATE * (1 - rates[0])) + '원 기준') : '작업별 적용',
-    year: String(first.date || '').slice(0, 4) || String(today.getFullYear()),
-    items: es, area, total, sub, self: total - sub,
-    today: today.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' })
+    title: n === 1 ? rows[0].name : (rows[0].name + ' 외 ' + (n - 1) + '명'),
+    tel: rows[0].tel || '',
+    addr: rows[0].addr || '',
+    area: sum('area'), total: sum('total'), self: sum('self'), sub: sum('sub'),
+    dateTxt: today.getFullYear() + ' 년 ' + (today.getMonth() + 1) + '월 ' + today.getDate() + '일',
+    year: year || String(today.getFullYear()),
+    rows
   };
 }
 
 $('mkcert').onclick = () => {
   const es = selectedEntries();
   if(!es.length) return;
-  const ids = [...new Set(es.map(e => e.fid || ('n:' + e.name)))];
   const years = [...new Set(es.map(e => String(e.date || '').slice(0, 4)).filter(Boolean))];
-  let msg = '';
-  if(ids.length > 1) msg = '⚠️ 확인서는 농가 한 분씩 만들어야 해요.<br>같은 농가의 작업만 골라 주세요.';
-  else if(years.length > 1) msg = '⚠️ 한 해 작업만 한 장에 넣을 수 있어요.<br>같은 해 작업만 골라 주세요.';
-
-  if(msg){
-    $('certbody').innerHTML = '<p style="text-align:center; padding:24px 8px; font-size:16px; line-height:1.6; color:#111; background:#fff;">' + msg + '</p>';
+  if(years.length > 1){
+    $('certbody').innerHTML = '<p style="text-align:center; padding:24px 8px; font-size:16px; line-height:1.6; color:#111; background:#fff;">'
+      + '⚠️ 한 해 작업만 한 장에 넣을 수 있어요.<br>같은 해 작업만 골라 주세요.</p>';
     $('certdl').style.display = 'none';
   }else{
-    const e = groupForCert(es);
-    const inner = certHTML(e);
-    $('certbody').innerHTML = inner;
-    const doc = '<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>확인서_' + esc(e.name) + '</title>'
-      + '<style>@page{margin:12mm;} body{margin:0; background:#fff; -webkit-print-color-adjust:exact; print-color-adjust:exact;}</style>'
+    const rows = certRows(es);
+    const d = certDoc(rows, years[0]);
+    const inner = certSheet(d);
+    $('certbody').innerHTML = '<div class="cert-fit">' + inner + '</div>';
+    $('certview').style.display = 'flex';       // 먼저 띄워야 폭을 잰다
+    certFit($('certbody'));
+    const name = rows.length === 1 ? rows[0].name : (rows[0].name + '외' + (rows.length - 1) + '명');
+    const doc = '<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>확인서_' + esc(name) + '</title>'
+      + '<style>html,body{margin:0; padding:0; background:#fff;}</style>'
       + '</head><body>' + inner + '</body></html>';
     const blob = new Blob([doc], { type: 'text/html;charset=utf-8' });
     const dl = $('certdl');
@@ -1084,12 +1236,23 @@ $('mkcert').onclick = () => {
     if(certUrl){ try { URL.revokeObjectURL(certUrl); } catch(err){} }
     certUrl = URL.createObjectURL(blob);
     dl.href = certUrl;
-    dl.download = '확인서_' + e.name + '.html';
+    dl.download = '확인서_' + name + '.html';
   }
   $('certview').style.display = 'flex';
   $('certclose').focus();
 };
-$('certclose').onclick = () => { $('certview').style.display = 'none'; };
+window.addEventListener('resize', () => { if($('certview').style.display === 'flex') certFit($('certbody')); });
+let certZoom = false;
+$('certzoom').onclick = () => {
+  certZoom = !certZoom;
+  $('certzoom').textContent = certZoom ? '📄 한 장에 맞추기' : '🔍 크게 보기';
+  certFit($('certbody'), certZoom);
+};
+$('certclose').onclick = () => {
+  $('certview').style.display = 'none';
+  certZoom = false;
+  $('certzoom').textContent = '🔍 크게 보기';
+};
 
 /* ══ 엑셀 확인서 (공식 양식 그대로) ══ */
 function xlsxCell(xml, ref, sAttr, inner){
@@ -1109,7 +1272,7 @@ function xlsxNum(xml, ref, num){
   return xlsxCell(xml, ref, '', 't="n"><v>' + n + '</v>');
 }
 
-async function buildCertXlsx(rows){
+async function buildCertXlsx(rows, year){
   const n = rows.length;
   const res = await fetch('templates/cert-' + n + '.xlsx', { cache: 'no-cache' });
   if(!res.ok) throw new Error('template ' + res.status);
@@ -1158,8 +1321,8 @@ async function buildCertXlsx(rows){
   xml = xlsxText(xml, 'H' + dateRow, today.getFullYear() + ' 년 ' + (today.getMonth() + 1) + '월 ' + today.getDate() + '일');
   xml = xlsxText(xml, 'H' + sigRow, '농업인(대표자) : ' + title + ' (인)');
 
-  // 동의서 안의 연도만 지금 연도로 (원본 문구는 그대로 둔다)
-  const y = String(today.getFullYear());
+  // 동의서 안의 연도만 작업 연도로 (원본 문구는 그대로 둔다)
+  const y = String(year || today.getFullYear());
   const cellRe = new RegExp('<c r="A' + consentRow + '"[^>]*?>[\\s\\S]*?</c>');
   const cm = xml.match(cellRe);
   if(cm) xml = xml.slice(0, cm.index) + cm[0].replace(/20\d{2}(?=&#45380;)/, y) + xml.slice(cm.index + cm[0].length);
@@ -1178,24 +1341,12 @@ $('mkxls').onclick = async () => {
   const es = selectedEntries();
   if(!es.length) return;
 
-  const groups = {};
-  es.forEach(e => {
-    const key = e.fid ? ('id:' + e.fid) : ('nm:' + e.name);
-    const g = groups[key] = groups[key] || { name: e.name, area: 0, total: 0, self: 0, sub: 0, crops: new Set(), fid: e.fid };
-    g.area += Number(e.area) || 0;
-    g.total += Number(e.total) || 0;
-    g.self += Number(e.self) || 0;
-    g.sub += Number(e.sub) || 0;
-    if(e.crop) g.crops.add(e.crop);
-  });
-  const rows = Object.values(groups).map(g => {
-    const fm = (g.fid ? FARMER_BY_ID.get(String(g.fid)) : null) || FARMERS.find(f => f.name === g.name) || {};
-    return {
-      name: g.name, eup: fm.eup || '', ri: fm.ri || '', jibun: fm.jibun || '', tel: fm.tel || '',
-      addr: ((fm.eup || '') + ' ' + (fm.addr || '')).trim(),
-      crop: [...g.crops].join('·'), area: g.area, total: g.total, self: g.self, sub: g.sub
-    };
-  });
+  const rows = certRows(es);
+  const years = [...new Set(es.map(e => String(e.date || '').slice(0, 4)).filter(Boolean))];
+  if(years.length > 1){
+    showToast('한 해 작업만 한 장에 넣을 수 있어요. 같은 해 작업만 골라 주세요.');
+    return;
+  }
   if(rows.length > 30){
     showToast('한 장에 30명까지만 됩니다. 농가를 나눠서 골라 주세요.');
     return;
@@ -1205,7 +1356,7 @@ $('mkxls').onclick = async () => {
   x.disabled = true;
   x.textContent = '⏳ 엑셀 만드는 중…';
   try{
-    const blob = await buildCertXlsx(rows);
+    const blob = await buildCertXlsx(rows, years[0]);
     const name = '확인서_' + (rows.length === 1 ? rows[0].name : (rows[0].name + '외' + (rows.length - 1) + '명'))
       + '_' + localDate() + '.xlsx';
     const url = URL.createObjectURL(blob);
