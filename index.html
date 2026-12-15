@@ -1752,7 +1752,16 @@ function addPin(pos, cls, label, onclick){
   el.className = cls;
   el.innerHTML = '<div class="d"></div>' + (label ? '<div class="l">' + esc(label) + '</div>' : '');
   el.style.cursor = 'pointer';
-  if(onclick) el.onclick = onclick;
+  if(onclick){
+    el.onclick = function(ev){
+      if(ev) ev.stopPropagation();
+      try{ kakao.maps.event.preventMap(); }catch(e){}
+      onclick();
+      return false;
+    };
+    el.onmousedown = function(ev){ if(ev) ev.stopPropagation(); };
+    el.ontouchstart = function(ev){ if(ev) ev.stopPropagation(); };
+  }
   var ov = new kakao.maps.CustomOverlay({
     position: new kakao.maps.LatLng(pos.lat, pos.lng),
     content: el, yAnchor: 1, zIndex: 3
@@ -1962,7 +1971,7 @@ function drawRecords(){
       if(!pos) continue;
       var latest = g.entries.slice().sort(function(a, b){ return String(b.date || '').localeCompare(String(a.date || '')); })[0];
       var st = statusOf(latest.date);
-      recOvs.push(addPin(pos, 'rpin ' + st, (g.name || '') + ' ' + String(latest.date || '').slice(5), (function(g, pos){
+      recOvs.push(addPin(pos, 'rpin ' + st, (g.name || ''), (function(g, pos){
         return function(){
           var f2 = g.fid ? window.SPRAY.farmerById(g.fid) : null;
           openFarmer(f2, g, pos);
