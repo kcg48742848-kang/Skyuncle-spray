@@ -764,6 +764,17 @@ let certUrl = null;
 let lastFocus = null;
 let mapParcel = null;    // 지도에서 고른 필지 (저장할 때 기록에 함께 남긴다)
 
+/* 좌표로 쓸 수 있는 값인가 — Number(null)·Number('')이 0이 되므로 타입을 먼저 본다.
+   (0,0)은 영월에 있을 수 없는 값이라 없는 것으로 친다. */
+function validCoord(lat, lng){
+  if(lat == null || lng == null || lat === '' || lng === '') return false;
+  if(typeof lat !== 'number' && typeof lat !== 'string') return false;
+  if(typeof lng !== 'number' && typeof lng !== 'string') return false;
+  const a = Number(lat), b = Number(lng);
+  if(!Number.isFinite(a) || !Number.isFinite(b)) return false;
+  if(Math.abs(a) > 90 || Math.abs(b) > 180) return false;
+  return !(a === 0 && b === 0);
+}
 function setMapParcel(p){
   mapParcel = p || null;
   const box = $('parcelnote');
@@ -847,7 +858,13 @@ function watchEntries(){
     watchTries = 0;
     fromCache = snap.metadata.fromCache;
     hasPending = snap.metadata.hasPendingWrites || snap.docs.some(d => d.metadata.hasPendingWrites);
-    const sig = snap.docs.map(d => d.id + (d.metadata.hasPendingWrites ? '!' : '')).join('|');
+    /* 문서 ID만 비교하면 다른 기기에서 고친 내용(면적·날짜·메모 등)을 못 잡는다.
+     문서 내용까지 서명에 넣어 내용이 바뀌면 목록·누계·핀이 함께 갱신되게 한다. */
+    const sig = snap.docs.map(d => {
+      let body = '';
+      try{ body = JSON.stringify(d.data()); }catch(e){ body = ''; }
+      return d.id + ':' + body + (d.metadata.hasPendingWrites ? '!' : '');
+    }).join('\n');
     if(sig !== entrySig){
       entrySig = sig;
       ENTRIES = snap.docs.map(d => Object.assign({ _id: d.id }, d.data()))
@@ -1050,6 +1067,12 @@ function startEdit(id){
   if(!e) return;
   clearError();
   editId = String(id);
+  /* 그 기록의 지번·좌표를 그대로 되살린다 — 지도에서 앞서 고른 필지가 남아 덮어쓰지 않게 */
+  const ejibun = String(e.jibun || '').trim();
+  const hasCoord = validCoord(e.lat, e.lng);
+  setMapParcel((ejibun || hasCoord)
+    ? { jibun: ejibun, label: ejibun, lat: hasCoord ? Number(e.lat) : null, lng: hasCoord ? Number(e.lng) : null }
+    : null);
   const fm = (e.fid ? FARMER_BY_ID.get(String(e.fid)) : null) || FARMERS.find(f => f.name === e.name) || null;
   picked = fm;
   $('wdate').value = e.date || localDate();
@@ -1114,12 +1137,16 @@ $('save').addEventListener('click', async () => {
     etc: etc, memo: $('memo').value.trim(),
     total: base + etc, sub, self: base + etc - sub
   };
-  if(mapParcel){
-    entry.jibun = mapParcel.jibun || mapParcel.label || '';
-    if(Number.isFinite(Number(mapParcel.lat)) && Number.isFinite(Number(mapParcel.lng))){
-      entry.lat = Number(mapParcel.lat);
-      entry.lng = Number(mapParcel.lng);
-    }
+  const jibun = mapParcel ? String(mapParcel.jibun || mapParcel.label || '').trim() : '';
+  if(jibun) entry.jibun = jibun;
+  else if(editId) entry.jibun = '';      // 수정에서 필지를 뺐으면 옛 지번도 지운다
+  if(mapParcel && validCoord(mapParcel.lat, mapParcel.lng)){
+    entry.lat = Number(mapParcel.lat);
+    entry.lng = Number(mapParcel.lng);
+  }else if(editId){
+    /* 좌표가 없는 필지·뺀 필지 — updateDoc은 건드리지 않은 필드를 남기므로 null로 명시해 지운다 */
+    entry.lat = null;
+    entry.lng = null;
   }
 
   const btn = $('save');
@@ -1784,7 +1811,7 @@ function setBase(sky){
 $('cJijuk').onclick = function(){ jijukOn = !jijukOn; $('cJijuk').classList.toggle('on', jijukOn); applyJijuk(); };
 $('cRec').onclick = function(){ recOn = !recOn; $('cRec').classList.toggle('on', recOn); drawRecords(); };
 $('cFarm').onclick = function(){ farmOn = !farmOn; $('cFarm').classList.toggle('on', farmOn); drawFarms(); };
-$('ms-close').onclick = function(){ $('msheet').classList.add('hidden'); };
+$('ms-close').onclick = function(){ $('msheet').classList.add('hidden'); cur = null; };   // 닫을 때 고른 필지도 비운다
 
 function sheet(title, html){
   $('ms-title').textContent = title || '';
@@ -2159,6 +2186,7 @@ function jumpToForm(p, f, opts){
   } : null;
   S.startEntryFromParcel(parcel, f ? String(f.id || f._id) : null, opts || null);
   $('msheet').classList.add('hidden');
+  cur = null;      // 일지로 넘어갔으니 고른 필지는 폼(parcelnote) 쪽이 기억한다
   goPane('log');
   if(opts && opts.today) S.toast('오늘 날짜로 적어 둘게요. 농가 이름과 면적만 넣으면 돼요.');
   else if(f) S.toast(f.name + ' 농가로 일지를 씁니다');
@@ -2224,10 +2252,13 @@ function drawRecords(){
   (async function(){
     for(var i = 0; i < groups.length; i++){
       var g = groups[i];
-      var pos = null;
+      var pos = null, parcel = null;
       var w = g.entries.filter(function(e){ return e.lat && e.lng; })[0];
-      if(w){ pos = { lat: +w.lat, lng: +w.lng }; }
-      else{
+      if(w){
+        pos = { lat: +w.lat, lng: +w.lng };
+        /* 핀이 서 있는 그 기록의 필지 — 이 핀에서 일지를 쓰면 이 필지로 간다 */
+        if(w.jibun) parcel = { jibun: w.jibun, label: w.jibun, lat: +w.lat, lng: +w.lng };
+      }else{
         var f = g.fid ? window.SPRAY.farmerById(g.fid) : null;
         if(f) pos = await geocodeFarmer(f);
       }
@@ -2235,17 +2266,17 @@ function drawRecords(){
       if(!pos) continue;
       var latest = g.entries.slice().sort(function(a, b){ return String(b.date || '').localeCompare(String(a.date || '')); })[0];
       var st = statusOf(latest.date);
-      recOvs.push(addPin(pos, 'rpin ' + st, (g.name || ''), (function(g, pos){
+      recOvs.push(addPin(pos, 'rpin ' + st, (g.name || ''), (function(g, pos, parcel){
         return function(){
           var f2 = g.fid ? window.SPRAY.farmerById(g.fid) : null;
-          openFarmer(f2, g, pos);
+          openFarmer(f2, g, pos, parcel);
         };
-      })(g, pos)));
+      })(g, pos, parcel)));
     }
   })();
 }
 
-function openFarmer(f, g, pos){
+function openFarmer(f, g, pos, parcel){
   var S = window.SPRAY;
   if(!S) return;
   if(!f){ f = { name: g ? g.name : '', eup: '', ri: '', jibun: '' }; }
@@ -2268,15 +2299,15 @@ function openFarmer(f, g, pos){
     + (g ? '<a class="mgo in" href="' + esc(g) + '" target="_blank" rel="noopener">🧭 길안내</a>' : '')
     + '<button type="button" class="solid" data-act="write">📔 일지 쓰기</button></div>';
   sheet(f.name || '농가', html);
-  $('ms-body').querySelector('[data-act="write"]').onclick = (function(f, pos){
+  $('ms-body').querySelector('[data-act="write"]').onclick = (function(f, pos, parcel){
     return function(){
-      var p = null;
-      if(cur) p = cur;
-      else if(pos) p = { label: [f.ri || f.eup, (firstJibun(f.jibun) || {}).main || ''].filter(Boolean).join(' '), lat: pos.lat, lng: pos.lng };
-      else p = { label: [f.eup, f.ri, f.jibun].filter(Boolean).join(' ') || '', lat: null, lng: null };
+      /* 전역 cur(앞서 고른 필지)는 보지 않는다 — 이 핀이 가리키는 필지만 넘긴다 */
+      var p = parcel || null;
+      if(!p && pos) p = { label: [f.ri || f.eup, (firstJibun(f.jibun) || {}).main || ''].filter(Boolean).join(' '), lat: pos.lat, lng: pos.lng };
+      if(!p) p = { label: [f.eup, f.ri, f.jibun].filter(Boolean).join(' ') || '', lat: null, lng: null };
       jumpToForm(p, f);
     };
-  })(f, pos);
+  })(f, pos, parcel);
 }
 
 /* ── 농가 전체 점 (필요할 때만) ── */
