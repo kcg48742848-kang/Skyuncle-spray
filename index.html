@@ -271,7 +271,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--focus); outline-off
 #tabbar button.on{color:var(--g700);}
 
 /* ══ 지도 화면 ══ */
-#paneMap{position:fixed; inset:0; z-index:50; display:flex; flex-direction:column; background:var(--bg);}
+#paneMap{position:fixed; top:0; bottom:0; left:0; right:0; margin:0 auto; max-width:600px; z-index:50; display:flex; flex-direction:column; background:var(--bg);}
 .mapbar{
   flex:none; display:flex; align-items:center; gap:8px;
   padding:calc(8px + env(safe-area-inset-top)) 10px 8px;
@@ -509,7 +509,8 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--focus); outline-off
   <div class="mapbar">
     <div class="t">🗺️ 필지 지도</div>
     <div class="chips">
-      <button type="button" class="chip on" id="cSky">위성</button>
+      <button type="button" class="chip on" id="cRoad">지도</button>
+      <button type="button" class="chip" id="cSky">위성</button>
       <button type="button" class="chip on" id="cJijuk">지적도</button>
       <button type="button" class="chip on" id="cRec">기록</button>
       <button type="button" class="chip" id="cFarm">농가</button>
@@ -1630,7 +1631,7 @@ var HOME = { lat: 37.1872, lng: 128.4655, level: 11 };   // 영월읍 (처음 �
 var GEO_KEY = 'spray:geo:v1', VIEW_KEY = 'spray:mapview:v1';
 
 var map = null, geocoder = null, ready = false, loadingP = null;
-var skyOn = true, jijukOn = true, jijukOnMap = false, recOn = true, farmOn = false;
+var skyOn = false, jijukOn = true, jijukOnMap = false, recOn = true, farmOn = false;
 var pickOv = null, meOv = null, meCircle = null;
 var recOvs = [], farmOvs = [], recSeq = 0, farmSeq = 0;
 var cur = null;
@@ -1722,7 +1723,18 @@ function applyJijuk(){
   else if(!jijukOn && jijukOnMap){ map.removeOverlayMapTypeId(kakao.maps.MapTypeId.USE_DISTRICT); jijukOnMap = false; }
 }
 
-$('cSky').onclick = function(){ skyOn = !skyOn; $('cSky').classList.toggle('on', skyOn); applyBase(); };
+$('cRoad').onclick = function(){ setBase(false); };
+$('cSky').onclick = function(){
+  setBase(true);
+  // 지적도는 위성사진을 가리므로, 위성을 고르면 잠시 걲고 필요하면 다시 켜게 한다
+  if(jijukOn){ jijukOn = false; $('cJijuk').classList.remove('on'); applyJijuk(); }
+};
+function setBase(sky){
+  skyOn = sky;
+  $('cSky').classList.toggle('on', skyOn);
+  $('cRoad').classList.toggle('on', !skyOn);
+  applyBase();
+}
 $('cJijuk').onclick = function(){ jijukOn = !jijukOn; $('cJijuk').classList.toggle('on', jijukOn); applyJijuk(); };
 $('cRec').onclick = function(){ recOn = !recOn; $('cRec').classList.toggle('on', recOn); drawRecords(); };
 $('cFarm').onclick = function(){ farmOn = !farmOn; $('cFarm').classList.toggle('on', farmOn); drawFarms(); };
