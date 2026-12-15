@@ -352,7 +352,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--focus); outline-off
       <div class="line"><span>지원금</span><span class="num" id="c-sub">0원</span></div>
       <div class="line"><span>자부담</span><span class="num" id="c-self">0원</span></div>
       <div class="line total"><span>총금액</span><span class="num" id="c-total">0원</span></div>
-      <div class="line" id="c-etc-row" style="display:none;"><span>기타금액 <span class="muted">(합계 미포함)</span></span><span class="num" id="c-etc">0원</span></div>
+      <div class="line" id="c-etc-row" style="display:none;"><span>기타금액 <span class="muted">(자부담에 포함)</span></span><span class="num" id="c-etc">0원</span></div>
     </div>
 
     <div id="form-error" role="alert" hidden></div>
@@ -772,9 +772,9 @@ function calc(){
   if(area <= 0 && etc <= 0){ box.style.display = 'none'; return; }
   box.style.display = 'block';
   $('c-base').textContent = won(base) + '원';
-  $('c-total').textContent = won(base) + '원';
+  $('c-total').textContent = won(base + etc) + '원';
   $('c-sub').textContent = won(sub) + '원';
-  $('c-self').textContent = won(base - sub) + '원';
+  $('c-self').textContent = won(base + etc - sub) + '원';
   if(etc > 0){
     etcRow.style.display = 'flex';
     $('c-etc').textContent = won(etc) + '원';
@@ -812,7 +812,7 @@ $('save').addEventListener('click', async () => {
     crop: $('crop').value,
     area, sup: supV, pest: pestV,
     etc: etc, memo: $('memo').value.trim(),
-    total: base, sub, self: base - sub,
+    total: base + etc, sub, self: base + etc - sub,
     createdAt: serverTimestamp()
   };
 
