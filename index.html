@@ -549,10 +549,12 @@ let delId = null;
 let certUrl = null;
 let lastFocus = null;
 
-function startApp(user){
+async function startApp(user){
   stopApp();                       // 다시 로그인할 때 리스너가 여러 개 쌓이지 않게
   $('wdate').value = $('wdate').value || localDate();
   viewYm = localDate().slice(0, 7);
+  // 새 탭에서 토큰이 준비되기 전에 읽기를 시작하면 permission-denied 가 날 수 있다
+  try{ if(auth.currentUser) await auth.currentUser.getIdToken(); }catch(e){}
   loadFarmers();
   watchEntries();
   window.addEventListener('online', netChanged);
@@ -579,9 +581,11 @@ async function loadFarmers(){
   }
 }
 
+let watchTries = 0;
 function watchEntries(){
   const q = query(collection(db, 'entries'), orderBy('date', 'desc'));
   unsubEntries = onSnapshot(q, { includeMetadataChanges: true }, (snap) => {
+    watchTries = 0;
     fromCache = snap.metadata.fromCache;
     hasPending = snap.metadata.hasPendingWrites || snap.docs.some(d => d.metadata.hasPendingWrites);
     ENTRIES = snap.docs.map(d => Object.assign({ _id: d.id }, d.data()))
@@ -589,7 +593,14 @@ function watchEntries(){
     render();
     netChanged();
   }, (err) => {
-    showToast('기록을 불러오지 못했어요: ' + (err && err.code ? err.code : '연결 오류'));
+    // 새 탭·토큰 갱신 직후 잠깐 거절되는 경우가 있어 몇 번 다시 붙인다
+    if(err && (err.code === 'permission-denied' || err.code === 'unavailable') && watchTries < 4){
+      watchTries++;
+      if(unsubEntries){ try{ unsubEntries(); }catch(e){} unsubEntries = null; }
+      setTimeout(() => { if(signedIn) watchEntries(); }, 1200 * watchTries);
+      return;
+    }
+    showToast('기록을 불러오지 못했어요. 새로고침해 주세요. (' + (err && err.code ? err.code : '연결 오류') + ')');
   });
 }
 
