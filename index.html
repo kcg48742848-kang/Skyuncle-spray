@@ -1186,6 +1186,7 @@ function render(){
     };
   });
   renderMkcert();
+  try{ window.dispatchEvent(new Event('spray:entries')); }catch(e){}
 }
 
 function shiftMonth(delta){
@@ -2086,6 +2087,11 @@ $('mLocate').onclick = function(){
     window.SPRAY && window.SPRAY.toast(msg);
   }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 20000 });
 };
+
+/* ── 일지에 기록이 늘거나 바뀌면 핀도 다시 ── */
+window.addEventListener('spray:entries', function(){
+  if(ready && recOn) drawRecords();
+});
 
 /* ── 시작 ── */
 function boot(){
