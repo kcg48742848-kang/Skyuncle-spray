@@ -213,7 +213,9 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--focus); outline-off
 }
 .empty{text-align:center; color:var(--sub); font-size:15px; padding:24px 0; line-height:1.6;}
 .monthbar{display:flex; gap:8px; align-items:center; margin-bottom:10px; flex-wrap:wrap;}
-.monthbar input[type=date]{min-height:46px; font-size:15px; flex:1; min-width:150px;}
+.monthbar .ghost{flex:none; min-width:52px; padding:0;}
+.monthbar .monthlabel{font-size:16px; font-weight:800; color:var(--ink); min-width:110px; text-align:center; font-variant-numeric:tabular-nums;}
+.monthbar .thismonth{font-size:13px; font-weight:700; color:var(--focus); background:none; border:none; font-family:inherit; text-decoration:underline; padding:6px;}
 
 /* ── 모달 ── */
 .modal{position:fixed; inset:0; background:rgba(8,18,12,.6); display:none; align-items:center; justify-content:center; z-index:99; padding:16px;}
@@ -363,8 +365,9 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--focus); outline-off
       <button class="ghost" id="selmode">확인서 만들기</button>
     </div>
     <div class="monthbar">
-      <input type="date" id="monthpick" aria-label="기록을 볼 달">
-      <span class="count" id="monthlabel" style="margin:0;"></span>
+      <button class="ghost" type="button" id="prevmonth" aria-label="이전 달">◀</button>
+      <span id="monthlabel" class="monthlabel">이번 달</span>
+      <button class="ghost" type="button" id="nextmonth" aria-label="다음 달">▶</button>
     </div>
     <div class="count" id="sum" style="display:none">합계 <b id="s-cnt">0</b>건 · <b id="s-area">0</b>평 · <b id="s-total">0</b>원</div>
     <div id="list"><div class="empty">아직 기록이 없어요.<br>위에서 첫 작업을 적어보세요.</div></div>
@@ -407,7 +410,7 @@ import {
   sendPasswordResetEmail, setPersistence, browserLocalPersistence
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 import {
-  initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
+  initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager,
   collection, doc, addDoc, deleteDoc, onSnapshot, getDocs, query, orderBy, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
@@ -429,8 +432,8 @@ try{
     localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
   });
 }catch(e){
-  // 이미 초기화된 경우(새로고침 반복) 대비
-  db = initializeFirestore(fbApp, {});
+  // 오프라인 캐시를 못 켜는 브라우저(사생활 보호 모드 등)에서는 기본 방식으로
+  db = getFirestore(fbApp);
 }
 
 /* ── 공용 도우미 ── */
@@ -513,8 +516,10 @@ $('resetbtn').addEventListener('click', async () => {
 });
 
 let signedIn = false;
+let authResolved = false;
 
 onAuthStateChanged(auth, (user) => {
+  authResolved = true;
   $('boot').classList.add('hidden');
   if(user){
     signedIn = true;
@@ -545,8 +550,9 @@ let certUrl = null;
 let lastFocus = null;
 
 function startApp(user){
+  stopApp();                       // 다시 로그인할 때 리스너가 여러 개 쌓이지 않게
   $('wdate').value = $('wdate').value || localDate();
-  $('monthpick').value = $('monthpick').value || localDate().slice(0, 7);
+  viewYm = localDate().slice(0, 7);
   loadFarmers();
   watchEntries();
   window.addEventListener('online', netChanged);
@@ -808,10 +814,12 @@ function ymLabel(ym){
   return p[0] + '년 ' + Number(p[1]) + '월';
 }
 
+let viewYm = localDate().slice(0, 7);
+
 function render(){
   const es = ENTRIES;
   const list = $('list');
-  const ym = String($('monthpick').value || localDate().slice(0, 7));
+  const ym = viewYm;
   $('k-when').textContent = ymLabel(ym) + ' 실적';
   $('monthlabel').textContent = ymLabel(ym);
 
@@ -874,7 +882,17 @@ function render(){
   });
   renderMkcert();
 }
-$('monthpick').addEventListener('change', render);
+
+function shiftMonth(delta){
+  const p = viewYm.split('-');
+  let y = Number(p[0]), m = Number(p[1]) + delta;
+  if(m < 1){ m = 12; y--; }
+  if(m > 12){ m = 1; y++; }
+  viewYm = y + '-' + String(m).padStart(2, '0');
+  render();
+}
+$('prevmonth').addEventListener('click', () => shiftMonth(-1));
+$('nextmonth').addEventListener('click', () => shiftMonth(1));
 
 /* ══ 삭제 ══ */
 function askDel(id){
@@ -1050,7 +1068,7 @@ $('certclose').onclick = () => { $('certview').style.display = 'none'; };
 function xlsxCell(xml, ref, sAttr, inner){
   const re = new RegExp('<c r="' + ref + '"[^>]*?(?:/>|>[\\s\\S]*?</c>)');
   const m = xml.match(re);
-  if(!m) return xml.replace('</row>', ''); // 방어(있을 수 없음)
+  if(!m) return xml;   // 양식에 그 칸이 없으면 그대로 둔다
   const s = sAttr || ((m[0].match(/ s="\d+"/) || [''])[0]);
   const cell = '<c r="' + ref + '"' + s + ' ' + inner + '></c>';
   return xml.slice(0, m.index) + cell + xml.slice(m.index + m[0].length);
@@ -1195,7 +1213,18 @@ if('serviceWorker' in navigator){
     navigator.serviceWorker.register('sw.js').catch(() => {});
   });
 }
-setTimeout(() => { $('boot').classList.add('hidden'); $('gate').classList.remove('hidden'); }, 6000);
+setTimeout(() => { if(!authResolved){ $('boot').classList.add('hidden'); $('gate').classList.remove('hidden'); } }, 8000);
+</script>
+<script>
+/* 파이어베이스 스크립트를 못 불러왔을 때(인터넷 끊김·차단) 화면이 멈춰 보이지 않도록 */
+setTimeout(function(){
+  var boot = document.getElementById('boot');
+  if(!boot || boot.classList.contains('hidden')) return;
+  boot.innerHTML = '<div style="text-align:center; padding:24px;">'
+    + '<p style="font-size:16px; line-height:1.7; color:#46594c;">화면을 불러오지 못했어요.<br>인터넷 연결을 확인하고 다시 열어 주세요.</p>'
+    + '<button onclick="location.reload()" style="margin-top:18px; min-height:52px; padding:0 26px; border:none; border-radius:12px; background:#1f5c3f; color:#fff; font-size:17px; font-weight:800;">다시 열기</button>'
+    + '</div>';
+}, 14000);
 </script>
 </body>
 </html>
