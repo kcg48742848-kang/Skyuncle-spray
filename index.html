@@ -567,7 +567,8 @@ function stopApp(){
   window.removeEventListener('offline', netChanged);
 }
 
-async function loadFarmers(){
+async function loadFarmers(attempt){
+  attempt = attempt || 1;
   try{
     const snap = await getDocs(collection(db, 'farmers'));
     FARMERS = snap.docs.map(d => Object.assign({ _id: d.id }, d.data()))
@@ -576,6 +577,11 @@ async function loadFarmers(){
     farmersLoaded = true;
     if(picked){ const again = FARMER_BY_ID.get(String(picked.id || picked._id)); if(again){ picked = again; showFarmerInfo(again); } }
   }catch(err){
+    // 새 탭에서 토큰이 늦게 붙으면 첫 읽기가 거절될 수 있어 몇 번 다시 시도한다
+    if(attempt < 4 && signedIn){
+      setTimeout(() => loadFarmers(attempt + 1), 1200 * attempt);
+      return;
+    }
     farmersLoaded = false;
     showToast('농가대장을 불러오지 못했어요. 연결을 확인한 뒤 새로고침해 주세요.');
   }
