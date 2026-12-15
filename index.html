@@ -1934,19 +1934,25 @@ function geocodeFarmer(f){
     if(!id) return resolve(null);
     if(geo[id]) return resolve(geo[id]);
     var j = firstJibun(f.jibun);
-    var q = '';
-    if(f.ri && j){ q = '강원특별자치도 영월군 ' + f.eup + ' ' + f.ri + ' ' + j.main + (j.sub ? '-' + j.sub : ''); }
-    else if(f.eup && f.addr){ q = '강원특별자치도 영월군 ' + f.eup + ' ' + String(f.addr).replace(/(\D)(\d)/, '$1 $2'); }
-    if(!q) return resolve(null);
-    geocoder.addressSearch(q, function(res, status){
-      if(status === kakao.maps.services.Status.OK && res && res[0]){
-        var o = { lat: +res[0].y, lng: +res[0].x };
-        geo[id] = o; saveGeo();
-        resolve(o);
-      }else{
-        resolve(null);
-      }
-    });
+    var base = '강원특별자치도 영월군 ' + (f.eup ? f.eup + ' ' : '');
+    var qs = [];
+    if(f.ri && j) qs.push(base + f.ri + ' ' + j.main + (j.sub ? '-' + j.sub : ''));
+    if(f.ri && j && j.sub) qs.push(base + f.ri + ' ' + j.main);
+    if(f.eup && f.addr) qs.push(base + String(f.addr).replace(/(\D)(\d)/, '$1 $2'));
+    if(!qs.length) return resolve(null);
+    var i = 0;
+    (function next(){
+      if(i >= qs.length) return resolve(null);
+      geocoder.addressSearch(qs[i++], function(res, status){
+        if(status === kakao.maps.services.Status.OK && res && res[0]){
+          var o = { lat: +res[0].y, lng: +res[0].x };
+          geo[id] = o; saveGeo();
+          resolve(o);
+        }else{
+          next();
+        }
+      });
+    })();
   });
 }
 
