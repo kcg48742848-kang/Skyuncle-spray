@@ -273,13 +273,43 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--focus); outline-off
 /* ══ 지도 화면 ══ */
 #paneMap{position:fixed; top:0; bottom:0; left:0; right:0; margin:0 auto; max-width:600px; z-index:50; display:flex; flex-direction:column; background:var(--bg);}
 .mapbar{
-  flex:none; display:flex; align-items:center; gap:8px;
+  position:relative; z-index:6; flex:none;
+  display:flex; flex-direction:column; gap:6px;
   padding:calc(8px + env(safe-area-inset-top)) 10px 8px;
   background:var(--card); border-bottom:1px solid var(--line);
 }
-.mapbar .t{font-size:14.5px; font-weight:800; white-space:nowrap;}
-.mapbar .chips{display:flex; gap:5px; margin-left:auto; overflow-x:auto; -webkit-overflow-scrolling:touch;}
+.mapbar .chips{display:flex; gap:5px; overflow-x:auto; -webkit-overflow-scrolling:touch;}
 .mapbar .chips::-webkit-scrollbar{display:none;}
+
+/* ── 지번·주소 검색 ── */
+.msearch{display:flex; gap:6px;}
+.msearch input{
+  flex:1; min-width:0; min-height:47px; padding:9px 12px; font-size:16.5px;
+  border:1.5px solid var(--field); border-radius:12px; background:var(--bg); color:var(--ink);
+  -webkit-appearance:none; appearance:none;
+}
+.msearch input::placeholder{color:var(--sub); opacity:1; font-size:15px;}
+.msearch input:focus{outline:2px solid var(--focus); outline-offset:1px; border-color:var(--focus);}
+.msearch button{
+  flex:none; min-height:47px; padding:0 15px; border:none; border-radius:12px;
+  background:var(--g700); color:#fff; font-family:inherit; font-size:15.5px; font-weight:800;
+}
+.msearch button:disabled{opacity:.65;}
+.mres{
+  position:absolute; left:10px; right:10px; top:calc(100% - 2px); z-index:9;
+  background:var(--card); border:1px solid var(--line); border-radius:14px;
+  box-shadow:0 14px 30px rgba(0,0,0,.24); max-height:min(48vh, 340px); overflow-y:auto;
+}
+.mres button{
+  display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%;
+  padding:11px 13px; border:none; border-bottom:1px solid var(--line); background:none;
+  font-family:inherit; text-align:left; color:var(--ink);
+}
+.mres button:last-child{border-bottom:none;}
+.mres button:active{background:var(--bg);}
+.mres b{font-size:15.5px; font-weight:800;}
+.mres small{font-size:12.5px; color:var(--sub); line-height:1.45;}
+.mres .none{padding:13px; font-size:13.5px; color:var(--sub); line-height:1.6;}
 .chip{
   flex:none; border:1.5px solid var(--line); background:var(--card); color:var(--sub);
   border-radius:999px; padding:6px 10px; font-family:inherit; font-size:12.5px; font-weight:700;
@@ -332,6 +362,12 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--focus); outline-off
   padding:11px 6px; font-family:inherit; font-size:14px; font-weight:800; color:var(--ink);
 }
 .msheet .macts button.solid{flex:1.5; border:none; background:var(--g700); color:#fff;}
+.msheet .mgo{
+  display:flex; align-items:center; justify-content:center; gap:6px; width:100%; margin-top:10px;
+  min-height:50px; padding:0 10px; border-radius:12px; border:1.5px solid var(--g600);
+  background:var(--bg); color:var(--g700); font-size:16.5px; font-weight:800; text-decoration:none;
+}
+.msheet .mgo.in{flex:1; margin-top:0; min-height:46px; padding:11px 6px; background:var(--card); border-color:var(--line); color:var(--ink); font-size:14px;}
 
 /* 지도 핀 */
 .rpin{display:flex; flex-direction:column; align-items:center;}
@@ -507,7 +543,12 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--focus); outline-off
 <!-- ══ 지도 화면 ══ -->
 <div id="paneMap" class="hidden">
   <div class="mapbar">
-    <div class="t">🗺️ 필지 지도</div>
+    <form class="msearch" id="msearch" role="search" autocomplete="off">
+      <input type="search" id="mq" placeholder="지번·주소 검색 (예: 공기리 산 224)" enterkeyhint="search"
+             inputmode="search" autocapitalize="off" spellcheck="false" aria-label="지번·주소 검색">
+      <button type="submit" id="mgo">검색</button>
+    </form>
+    <div class="mres hidden" id="mres" role="listbox" aria-label="검색 결과"></div>
     <div class="chips">
       <button type="button" class="chip on" id="cRoad">지도</button>
       <button type="button" class="chip" id="cSky">위성</button>
@@ -735,7 +776,7 @@ function setMapParcel(p){
     $('parcelnote-txt').textContent = '';
   }
 }
-function startEntryFromParcel(p, fid){
+function startEntryFromParcel(p, fid, opts){
   exitEdit(false);
   setMapParcel(p);
   if(fid){
@@ -747,7 +788,9 @@ function startEntryFromParcel(p, fid){
     $('finfo').style.display = 'none';
     $('finfo').classList.remove('over');
   }
-  $('wdate').value = $('wdate').value || localDate();
+  // 현장에서 "여기 작업했어요"로 들어오면 오늘 날짜로 (그 전에 적던 날짜는 그대로)
+  if(opts && opts.today) $('wdate').value = localDate();
+  else $('wdate').value = $('wdate').value || localDate();
   const sec = $('save').closest('section');
   if(sec && sec.scrollIntoView) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -1590,7 +1633,7 @@ window.SPRAY = {
     const f = FARMER_BY_ID.get(String(id)) || FARMERS.find(x => String(x.id) === String(id));
     return f ? entriesOfFarmer(f) : [];
   },
-  startEntryFromParcel(p, fid){ startEntryFromParcel(p, fid); },
+  startEntryFromParcel(p, fid, opts){ startEntryFromParcel(p, fid, opts); },
   toast(msg){ showToast(msg); },
   signedIn(){ return signedIn; }
 };
@@ -1631,11 +1674,12 @@ var JSKEY = 'cfcc552cf4ee73072f4ebf9b33d2f63c';
 var HOME = { lat: 37.1872, lng: 128.4655, level: 11 };   // 영월읍 (처음 열 때 중심)
 var GEO_KEY = 'spray:geo:v1', VIEW_KEY = 'spray:mapview:v1';
 
-var map = null, geocoder = null, ready = false, loadingP = null;
+var map = null, geocoder = null, places = null, ready = false, loadingP = null;
 var skyOn = false, jijukOn = true, jijukOnMap = false, recOn = true, farmOn = false;
 var pickOv = null, meOv = null, meCircle = null;
 var recOvs = [], farmOvs = [], recSeq = 0, farmSeq = 0;
-var cur = null;
+var cur = null, lastHits = [];
+var MQ_KEY = 'spray:mq:v1';              // 마지막으로 찾은 지번 (다음에 열면 그대로 보이게)
 var geo = loadGeo();
 
 var $ = function(id){ return document.getElementById(id); };
@@ -1699,6 +1743,7 @@ function ensureMap(){
     map = new kakao.maps.Map(box, { center: new kakao.maps.LatLng(v.lat, v.lng), level: v.level || 11 });
     map.addControl(new kakao.maps.ZoomControl(), kakao.maps.ControlPosition.RIGHT);
     geocoder = new kakao.maps.services.Geocoder();
+    places = new kakao.maps.services.Places();
     ready = true;
     applyBase();
     applyJijuk();
@@ -1771,18 +1816,200 @@ function addPin(pos, cls, label, onclick){
   return ov;
 }
 
-/* ── 지도 누르면: 지번 읽기 → 농가 매칭 ── */
-var clickSeq = 0;
-function onMapClick(e){
-  var ll = e.latLng;
-  var seq = ++clickSeq;
-  cur = null;
+/* ══════════════════════════════════════════════════════════════
+   지번·주소 검색 — 찾아가기의 시작
+   · "공기리 산 224", "연덕리 667"처럼 리·지번만 쳐도 되게 영월군을 앞에 붙여 본다
+   · 도로명 주소·건물 이름도 되고, 결과가 여럿이면 목록으로 보여준다
+   ══════════════════════════════════════════════════════════════ */
+function normQ(s){ return String(s == null ? '' : s).replace(/[,\u00b7]/g, ' ').replace(/\s+/g, ' ').trim(); }
+
+/* 사용자가 친 검색어를 실제로 찾아볼 쿼리들로 (영월 보정) */
+function searchQueries(q){
+  var t = normQ(q), out = [];
+  function add(v){ v = normQ(v); if(v && out.indexOf(v) < 0) out.push(v); }
+  if(!t) return out;
+  if(/영월/.test(t)){ add(t); }
+  else if(/강원/.test(t)){ add(t); add('영월군 ' + t); }
+  else{
+    add('영월군 ' + t);                       // 우리 동네가 영월이라 먼저 붙여 보고
+    add('강원특별자치도 영월군 ' + t);        // 안 되면 정식 명칭으로
+    add(t);                                   // 그래도 안 되면 친 그대로
+  }
+  return out;
+}
+
+function addrSearch(q){
+  return new Promise(function(resolve){
+    if(!geocoder) return resolve([]);
+    geocoder.addressSearch(q, function(res, status){
+      resolve((status === kakao.maps.services.Status.OK && res) ? res : []);
+    }, { size: 10 });
+  });
+}
+function nameSearch(q){
+  return new Promise(function(resolve){
+    if(!places) return resolve([]);
+    places.keywordSearch(q, function(res, status){
+      resolve((status === kakao.maps.services.Status.OK && res) ? res.slice(0, 6) : []);
+    }, { size: 6 });
+  });
+}
+
+/* 주소 하나 → 필지 모양 (지도 누를 때와 같은 모양으로 맞춘다) */
+function addrParcel(ad, lat, lng){
+  ad = ad || {};
+  var main = ad.main_address_no || '', sub = ad.sub_address_no || '';
+  var mountain = (ad.mountain_yn === 'Y');
+  var eup = ad.region_3depth_name || '', ri = ad.region_4depth_name || '';
+  var numTxt = main ? (sub ? main + '-' + sub : main) : '';
+  var label = (ri || eup) + (numTxt ? ' ' + (mountain ? '산 ' : '') + numTxt : '');
+  return {
+    lat: lat, lng: lng, eup: eup, ri: ri, mountain: mountain,
+    main: main, sub: sub, num: numTxt,
+    label: normQ(label) || normQ(ad.address_name),
+    full: ad.address_name || '', road: ''
+  };
+}
+function hitFromAddr(d){
+  var ad = d.address || {}, rd = d.road_address || {};
+  var p = addrParcel(ad, +d.y, +d.x);
+  var isRoad = (String(d.address_type || '').indexOf('ROAD') === 0);
+  p.kind = isRoad ? 'road' : 'jibun';
+  p.road = rd.address_name ? (rd.address_name + (rd.building_name ? ' (' + rd.building_name + ')' : '')) : '';
+  if(isRoad){
+    p.label = normQ(rd.building_name || rd.address_name) || p.label;
+    if(!p.full) p.full = rd.address_name || '';
+  }
+  if(!p.label) p.label = normQ(rd.address_name || d.address_name || '');
+  return p;
+}
+function hitFromPlace(d){
+  return {
+    lat: +d.y, lng: +d.x, eup: '', ri: '', mountain: false, main: '', sub: '', num: '',
+    label: normQ(d.place_name || d.address_name || ''),
+    full: d.address_name || '', road: d.road_address_name || '', kind: 'place'
+  };
+}
+function dedupeHits(hits){
+  var seen = {}, out = [];
+  hits.forEach(function(h){
+    var k = normQ(h.label) + '|' + Number(h.lat).toFixed(5) + ',' + Number(h.lng).toFixed(5);
+    if(seen[k]) return;
+    seen[k] = 1; out.push(h);
+  });
+  return out;
+}
+
+/* ── 검색 결과 그리기 ── */
+function hitsHtml(hits){
+  return hits.map(function(h, i){
+    var kind = h.kind === 'place' ? '장소' : (h.kind === 'road' ? '도로명' : '지번');
+    var sub = [kind];
+    var line = normQ(h.full);
+    if(line && line !== normQ(h.label)) sub.push(line);
+    if(h.kind !== 'road' && h.road) sub.push(h.road);
+    return '<button type="button" role="option" data-i="' + i + '">'
+      + '<b>' + esc(h.label || line) + '</b><small>' + esc(sub.join(' · ')) + '</small></button>';
+  }).join('');
+}
+function showHits(hits){
+  lastHits = hits;
+  var box = $('mres');
+  box.innerHTML = hitsHtml(hits);
+  Array.prototype.forEach.call(box.querySelectorAll('button'), function(b){
+    b.onclick = function(){ applyHit(lastHits[Number(b.dataset.i)]); };
+  });
+  box.classList.remove('hidden');
+}
+function resNote(msg){
+  lastHits = [];
+  var box = $('mres');
+  box.innerHTML = '<div class="none">' + msg + '</div>';
+  box.classList.remove('hidden');
+}
+function hideHits(){ lastHits = []; $('mres').classList.add('hidden'); $('mres').innerHTML = ''; }
+
+/* 지도에 "이 자리" 표시 */
+function markPick(ll){
   if(pickOv) pickOv.setMap(null);
   var el = document.createElement('div');
   el.className = 'rpin pick';
   el.innerHTML = '<div class="d"></div>';
   pickOv = new kakao.maps.CustomOverlay({ position: ll, content: el, yAnchor: .5, zIndex: 5 });
   pickOv.setMap(map);
+}
+
+function applyHit(h){
+  if(!h || !ready) return;
+  var ll = new kakao.maps.LatLng(h.lat, h.lng);
+  markPick(ll);
+  map.setCenter(ll);
+  map.setLevel(h.num ? 3 : (h.kind === 'place' ? 3 : 6));   // 지번이 있으면 필지 경계가 보이는 만큼
+  hideHits();
+  try{ $('mq').blur(); }catch(e){}
+  openParcel(h);
+}
+
+var searchSeq = 0;
+function runSearch(raw){
+  var q = normQ(raw);
+  if(!q){ hideHits(); return; }
+  if(!geocoder){
+    resNote('지도를 아직 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요.');
+    return;
+  }
+  var seq = ++searchSeq;
+  var btn = $('mgo');
+  btn.disabled = true; btn.textContent = '찾는 중';
+  try{ localStorage.setItem(MQ_KEY, q); }catch(e){}
+  var list = searchQueries(q), hits = [], i = 0;
+
+  function finish(found){
+    if(seq !== searchSeq) return;
+    btn.disabled = false; btn.textContent = '검색';
+    hits = dedupeHits(found);
+    if(!hits.length){
+      resNote('‘' + esc(q) + '’ 주소를 찾지 못했어요.<br>‘공기리 산 224’처럼 리와 지번으로, 또는 건물 이름으로 다시 찾아보세요.');
+      return;
+    }
+    if(hits.length === 1){ applyHit(hits[0]); return; }
+    showHits(hits);
+  }
+  (function step(){
+    if(seq !== searchSeq) return;
+    if(i >= list.length){
+      nameSearch(/영월/.test(q) ? q : '영월군 ' + q).then(function(ps){
+        if(seq !== searchSeq) return;
+        finish((ps || []).map(hitFromPlace));
+      });
+      return;
+    }
+    addrSearch(list[i++]).then(function(res){
+      if(seq !== searchSeq) return;
+      if(res && res.length) finish(res.map(hitFromAddr));
+      else step();
+    });
+  })();
+}
+
+$('msearch').addEventListener('submit', function(ev){
+  ev.preventDefault();
+  runSearch($('mq').value);
+});
+$('mq').addEventListener('input', function(){ if(!$('mq').value.trim()) hideHits(); });
+$('mq').addEventListener('keydown', function(ev){
+  if(ev.key === 'Escape'){ hideHits(); $('mq').blur(); }
+});
+try{ var lastQ = localStorage.getItem(MQ_KEY); if(lastQ) $('mq').value = lastQ; }catch(e){}
+
+/* ── 지도 누르면: 지번 읽기 → 농가 매칭 ── */
+var clickSeq = 0;
+function onMapClick(e){
+  var ll = e.latLng;
+  var seq = ++clickSeq;
+  cur = null;
+  hideHits();
+  markPick(ll);
   sheet('', '<div class="mnote">지번을 읽는 중…</div>');
 
   geocoder.coord2Address(ll.getLng(), ll.getLat(), function(res, status){
@@ -1856,34 +2083,52 @@ function pickBtn(f, primary){
     + '<b>' + esc(f.name) + '</b><small>' + esc(sub) + '</small></button>';
 }
 
+/* 카카오맵 길찾기 링크 — 폰에서 누르면 카카오맵 앱으로 목적지까지 안내 */
+function guideHref(lat, lng, name){
+  if(!isFinite(Number(lat)) || !isFinite(Number(lng))) return '';
+  var nm = normQ(name) || '목적지';
+  return 'https://map.kakao.com/link/to/' + encodeURIComponent(nm)
+    + ',' + Number(lat).toFixed(6) + ',' + Number(lng).toFixed(6);
+}
+
+/* ── 고른 필지 시트: 길안내 + 작업 표시가 주인공, 농가대장은 보조 ── */
 function openParcel(p){
+  cur = p;
   var m = matchFarmers(p);
-  var title = (p.ri || p.eup || '고른 자리') + ' ' + (p.mountain ? '산 ' : '') + (p.num || '');
-  var html = p.full ? '<div class="msub">' + esc(p.full) + '</div>' : '';
-  if(m.exact.length){
-    html += '<span class="mtag">농가대장에서 찾았어요</span>';
-    html += '<div class="picks">' + m.exact.map(function(f){ return pickBtn(f, true); }).join('') + '</div>';
-  }else if(m.bun.length){
-    html += '<span class="mtag">같은 본번 농가</span>';
-    html += '<div class="picks">' + m.bun.slice(0, 5).map(function(f){ return pickBtn(f, true); }).join('') + '</div>';
-  }else if(m.ri.length){
-    html += '<span class="mtag warn">이 지번은 대장에 없어요</span>';
-    html += '<div class="mnote">' + esc(p.ri || p.eup) + ' 농가 ' + m.ri.length + '곳 중에서 골라 주세요.</div>';
-    html += '<div class="picks">' + m.ri.slice(0, 8).map(function(f){ return pickBtn(f, false); }).join('') + '</div>';
-  }else{
-    html += '<span class="mtag warn">이 리의 농가를 대장에서 못 찾았어요</span>';
-  }
+  var title = p.label || normQ((p.ri || p.eup || '고른 자리') + ' ' + (p.mountain ? '산 ' : '') + (p.num || ''));
+  var html = '';
+  if(p.full && normQ(p.full) !== normQ(title)) html += '<div class="msub">' + esc(p.full) + '</div>';
+  if(p.road && normQ(p.road) !== normQ(p.full)) html += '<div class="msub">🛣 ' + esc(p.road) + '</div>';
+
+  var g = guideHref(p.lat, p.lng, p.label || p.full);
+  if(g) html += '<a class="mgo" href="' + esc(g) + '" target="_blank" rel="noopener">🧭 길안내</a>';
   html += '<div class="macts">'
-    + '<button type="button" data-act="new">✏️ 새 농가로 기록</button>'
-    + (m.exact.length ? '<button type="button" class="solid" data-act="best">📔 ' + esc(m.exact[0].name) + ' 일지 쓰기</button>' : '')
+    + '<button type="button" class="solid" data-act="visit">📍 여기 작업했어요</button>'
+    + '<button type="button" data-act="new">✏️ 일지 쓰기</button>'
     + '</div>';
+
+  /* 농가대장은 보조 — 대장에 없어도 그냥 찾아가면 되는 필지다 */
+  if(m.exact.length){
+    html += '<span class="mtag">대장에 있는 농가</span>';
+    html += '<div class="picks">' + m.exact.slice(0, 2).map(function(f){ return pickBtn(f, true); }).join('') + '</div>';
+  }else if(m.bun.length){
+    html += '<span class="mtag">대장에 같은 본번</span>';
+    html += '<div class="picks">' + m.bun.slice(0, 3).map(function(f){ return pickBtn(f, true); }).join('') + '</div>';
+  }else if(m.ri.length){
+    html += '<span class="mtag">대장 밖 필지</span>';
+    html += '<div class="mnote">' + esc(p.ri || p.eup) + ' 농가 ' + m.ri.length + '곳이 대장에 있어요.</div>';
+    html += '<div class="picks">' + m.ri.slice(0, 4).map(function(f){ return pickBtn(f, false); }).join('') + '</div>';
+  }else if(p.ri || p.eup){
+    html += '<span class="mtag">대장 밖 필지</span>';
+  }
+
   sheet(title, html);
   var body = $('ms-body');
   Array.prototype.forEach.call(body.querySelectorAll('.mpick'), function(b){
     b.onclick = function(){ useFarmer(b.dataset.fid); };
   });
-  var best = body.querySelector('[data-act="best"]');
-  if(best) best.onclick = function(){ useFarmer(m.exact[0].id); };
+  var v = body.querySelector('[data-act="visit"]');
+  if(v) v.onclick = function(){ jumpToForm(p, null, { today: true, visit: true }); };
   var nw = body.querySelector('[data-act="new"]');
   if(nw) nw.onclick = function(){ jumpToForm(p, null); };
 }
@@ -1895,17 +2140,19 @@ function useFarmer(fid){
   jumpToForm(cur, f);
 }
 
-function jumpToForm(p, f){
+function jumpToForm(p, f, opts){
   var S = window.SPRAY;
   if(!S) return;
   var parcel = p ? {
     jibun: p.label || p.jibun || '', label: p.label || p.jibun || '',
     lat: p.lat, lng: p.lng
   } : null;
-  S.startEntryFromParcel(parcel, f ? String(f.id || f._id) : null);
+  S.startEntryFromParcel(parcel, f ? String(f.id || f._id) : null, opts || null);
   $('msheet').classList.add('hidden');
   goPane('log');
-  S.toast(f ? (f.name + ' 농가로 일지를 씁니다') : (parcel ? '지도에서 고른 필지로 일지를 씁니다' : '일지를 씁니다'));
+  if(opts && opts.today) S.toast('오늘 날짜로 적어 둘게요. 농가 이름과 면적만 넣으면 돼요.');
+  else if(f) S.toast(f.name + ' 농가로 일지를 씁니다');
+  else S.toast(parcel ? '지도에서 고른 필지로 일지를 씁니다' : '일지를 씁니다');
 }
 
 /* ── 기록 핀 ── */
@@ -2006,7 +2253,10 @@ function openFarmer(f, g, pos){
   }else{
     html += '<span class="mtag">아직 기록이 없어요</span>';
   }
-  html += '<div class="macts"><button type="button" class="solid" data-act="write">📔 일지 쓰기</button></div>';
+  var g = (pos && isFinite(Number(pos.lat)) && isFinite(Number(pos.lng))) ? guideHref(pos.lat, pos.lng, f.name || '') : '';
+  html += '<div class="macts">'
+    + (g ? '<a class="mgo in" href="' + esc(g) + '" target="_blank" rel="noopener">🧭 길안내</a>' : '')
+    + '<button type="button" class="solid" data-act="write">📔 일지 쓰기</button></div>';
   sheet(f.name || '농가', html);
   $('ms-body').querySelector('[data-act="write"]').onclick = (function(f, pos){
     return function(){
