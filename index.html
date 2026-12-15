@@ -253,6 +253,111 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--focus); outline-off
 }
 .toast.show{opacity:1; transform:translateX(-50%) translateY(-4px);}
 
+/* ══ 아래 탭 (일지 / 지도) ══ */
+#paneLog{padding-bottom:calc(72px + env(safe-area-inset-bottom));}
+#tabbar{
+  position:fixed; left:0; right:0; bottom:0; z-index:60;
+  display:flex; max-width:600px; margin:0 auto;
+  background:var(--card); border-top:1px solid var(--line);
+  padding-bottom:env(safe-area-inset-bottom);
+  box-shadow:0 -2px 12px rgba(10,25,15,.08);
+}
+#tabbar button{
+  flex:1; background:none; border:none; font-family:inherit; color:var(--sub);
+  font-size:12.5px; font-weight:700; padding:8px 0 7px; letter-spacing:.2px;
+  display:flex; flex-direction:column; align-items:center; gap:1px;
+}
+#tabbar button .ico{font-size:21px; line-height:1.15;}
+#tabbar button.on{color:var(--g700);}
+
+/* ══ 지도 화면 ══ */
+#paneMap{position:fixed; inset:0; z-index:50; display:flex; flex-direction:column; background:var(--bg);}
+.mapbar{
+  flex:none; display:flex; align-items:center; gap:8px;
+  padding:calc(8px + env(safe-area-inset-top)) 10px 8px;
+  background:var(--card); border-bottom:1px solid var(--line);
+}
+.mapbar .t{font-size:14.5px; font-weight:800; white-space:nowrap;}
+.mapbar .chips{display:flex; gap:5px; margin-left:auto; overflow-x:auto; -webkit-overflow-scrolling:touch;}
+.mapbar .chips::-webkit-scrollbar{display:none;}
+.chip{
+  flex:none; border:1.5px solid var(--line); background:var(--card); color:var(--sub);
+  border-radius:999px; padding:6px 10px; font-family:inherit; font-size:12.5px; font-weight:700;
+}
+.chip.on{background:var(--g700); border-color:var(--g700); color:#fff;}
+#mapwrap{position:relative; flex:1; min-height:0;}
+#map{position:absolute; inset:0; background:#dfe4e8;}
+.mapfail{
+  position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+  text-align:center; padding:24px; font-size:15px; color:var(--sub); line-height:1.7; background:var(--bg);
+}
+#mLocate{
+  position:absolute; right:12px; bottom:calc(88px + env(safe-area-inset-bottom)); z-index:5;
+  width:54px; height:54px; border-radius:16px; border:none; font-family:inherit; font-size:22px;
+  background:var(--card); color:var(--ink); box-shadow:0 2px 10px rgba(0,0,0,.2);
+}
+#mLocate.busy{opacity:.55;}
+.legend{
+  position:absolute; left:10px; bottom:calc(88px + env(safe-area-inset-bottom)); z-index:4;
+  background:rgba(255,255,255,.93); color:#16241b; border-radius:10px; padding:6px 9px;
+  font-size:11px; line-height:1.7; box-shadow:0 2px 8px rgba(0,0,0,.16); pointer-events:none;
+}
+.legend i{display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:5px; vertical-align:1px;}
+.msheet{
+  position:absolute; left:8px; right:8px; bottom:calc(80px + env(safe-area-inset-bottom)); z-index:6;
+  background:var(--card); border-radius:16px; box-shadow:0 8px 28px rgba(0,0,0,.3);
+  padding:12px 14px 14px; max-height:60%; overflow-y:auto;
+}
+.msheet .mh{display:flex; align-items:flex-start; gap:6px;}
+.msheet .mh .tt{font-size:17px; font-weight:800; line-height:1.35;}
+.msheet .mh .x{
+  margin-left:auto; flex:none; border:none; background:var(--bg); color:var(--sub);
+  width:32px; height:32px; border-radius:50%; font-size:15px; font-family:inherit;
+}
+.msheet .msub{font-size:12.5px; color:var(--sub); margin-top:3px; line-height:1.5;}
+.msheet .mtag{display:inline-block; margin-top:8px; font-size:11.5px; font-weight:800; border-radius:6px; padding:2px 7px; background:var(--bg); color:var(--g700);}
+.msheet .mtag.warn{color:var(--warn); background:var(--warnbg);}
+.msheet .picks{display:flex; flex-direction:column; gap:6px; margin-top:9px;}
+.mpick{
+  display:block; width:100%; text-align:left; font-family:inherit; color:var(--ink);
+  border:1.5px solid var(--line); background:var(--card); border-radius:12px; padding:9px 11px;
+}
+.mpick.primary{border-color:var(--g600);}
+.mpick b{font-size:15px; font-weight:800;}
+.mpick small{display:block; font-size:12px; color:var(--sub); margin-top:2px; line-height:1.5;}
+.msheet .mnote{font-size:12.5px; color:var(--sub); margin-top:9px; line-height:1.6;}
+.msheet .macts{display:flex; gap:7px; margin-top:11px;}
+.msheet .macts button{
+  flex:1; border:1.5px solid var(--line); background:var(--card); border-radius:11px;
+  padding:11px 6px; font-family:inherit; font-size:14px; font-weight:800; color:var(--ink);
+}
+.msheet .macts button.solid{flex:1.5; border:none; background:var(--g700); color:#fff;}
+
+/* 지도 핀 */
+.rpin{display:flex; flex-direction:column; align-items:center;}
+.rpin .d{width:15px; height:15px; border-radius:50%; border:2.5px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.5);}
+.rpin .l{
+  font-size:10.5px; font-weight:800; background:rgba(255,255,255,.94); color:#16241b;
+  border-radius:5px; padding:1px 5px; margin-top:1px; white-space:nowrap; box-shadow:0 1px 3px rgba(0,0,0,.2);
+}
+.rpin.done .d{background:#159a4f;}
+.rpin.plan .d{background:#e08900;}
+.rpin.old .d{background:#6f7b88;}
+.rpin.farm .d{width:9px; height:9px; border-width:2px; background:#5b6b7a; opacity:.85;}
+.rpin.farm .l{display:none;}
+.rpin.me .d{width:14px; height:14px; background:#1a73e8; box-shadow:0 0 0 3px rgba(26,115,232,.3);}
+.rpin.pick .d{width:12px; height:12px; background:#c2410c;}
+
+/* 지도에서 고른 필지 안내 (입력 폼) */
+.parcelnote{
+  display:flex; align-items:flex-start; gap:8px; margin-top:10px;
+  border:1.5px solid var(--g600); background:var(--bg); border-radius:12px; padding:9px 11px;
+  font-size:13px; line-height:1.5; color:var(--ink);
+}
+.parcelnote .pn-i{font-size:15px; line-height:1.3;}
+.parcelnote b{font-size:12.5px; color:var(--g700); display:block;}
+.parcelnote .x{margin-left:auto; border:none; background:none; color:var(--sub); font-size:15px; font-family:inherit; padding:0 2px;}
+
 #boot{min-height:100vh; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:14px; background:var(--bg);}
 #boot .spin{width:34px; height:34px; border-radius:50%; border:3px solid var(--line); border-top-color:var(--g600); animation:sp 1s linear infinite;}
 @keyframes sp{to{transform:rotate(360deg);}}
@@ -294,6 +399,8 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--focus); outline-off
 <!-- ══ 앱 화면 (로그인 후에만) ══ -->
 <div id="appview" class="hidden">
 
+<div id="paneLog">
+
 <div class="dash">
   <div class="top">
     <div class="brand">🚁 <b>스카이엉클</b> 방제 일지</div>
@@ -322,6 +429,15 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--focus); outline-off
       <div class="ac" id="ac" role="listbox" aria-label="농가 검색 결과" style="display:none"></div>
     </div>
     <div class="farmer-info" id="finfo" role="status"></div>
+
+    <div class="parcelnote" id="parcelnote" hidden>
+      <span class="pn-i">📍</span>
+      <div>
+        <b>지도에서 고른 필지</b>
+        <div id="parcelnote-txt"></div>
+      </div>
+      <button type="button" class="x" id="parcelnote-x" aria-label="지도 필지 선택 해제">✕</button>
+    </div>
 
     <label for="area">작업면적 (평)</label>
     <input type="number" id="area" placeholder="2000" inputmode="numeric" min="0" step="1">
@@ -384,6 +500,42 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--focus); outline-off
     <button class="cta amber" id="mkxls" style="display:none;">📊 엑셀 확인서 저장 (제출용)</button>
   </section>
 </main>
+
+</div><!-- /paneLog -->
+
+<!-- ══ 지도 화면 ══ -->
+<div id="paneMap" class="hidden">
+  <div class="mapbar">
+    <div class="t">🗺️ 필지 지도</div>
+    <div class="chips">
+      <button type="button" class="chip on" id="cSky">위성</button>
+      <button type="button" class="chip on" id="cJijuk">지적도</button>
+      <button type="button" class="chip on" id="cRec">기록</button>
+      <button type="button" class="chip" id="cFarm">농가</button>
+    </div>
+  </div>
+  <div id="mapwrap">
+    <div id="map"></div>
+    <div class="legend" id="legend">
+      <div><i style="background:#159a4f"></i>완료</div>
+      <div><i style="background:#e08900"></i>예정</div>
+      <div><i style="background:#6f7b88"></i>지난 기록</div>
+    </div>
+    <button type="button" id="mLocate" aria-label="현재 위치로 이동">🎯</button>
+    <div class="msheet hidden" id="msheet" role="dialog" aria-label="필지 정보">
+      <div class="mh">
+        <div class="tt" id="ms-title"></div>
+        <button type="button" class="x" id="ms-close" aria-label="닫기">✕</button>
+      </div>
+      <div id="ms-body"></div>
+    </div>
+  </div>
+</div>
+
+<nav id="tabbar" aria-label="화면 전환">
+  <button type="button" class="on" data-pane="log"><span class="ico">📔</span>일지</button>
+  <button type="button" data-pane="map"><span class="ico">🗺️</span>지도</button>
+</nav>
 
 </div><!-- /appview -->
 
@@ -567,6 +719,37 @@ let delId = null;
 let editId = null;      // 고치는 중인 기록 _id (없으면 새로 쓰는 중)
 let certUrl = null;
 let lastFocus = null;
+let mapParcel = null;    // 지도에서 고른 필지 (저장할 때 기록에 함께 남긴다)
+
+function setMapParcel(p){
+  mapParcel = p || null;
+  const box = $('parcelnote');
+  if(!box) return;
+  if(mapParcel){
+    $('parcelnote-txt').textContent = mapParcel.label || mapParcel.jibun || '';
+    box.hidden = false;
+  }else{
+    box.hidden = true;
+    $('parcelnote-txt').textContent = '';
+  }
+}
+function startEntryFromParcel(p, fid){
+  exitEdit(false);
+  setMapParcel(p);
+  if(fid){
+    const f = FARMER_BY_ID.get(String(fid)) || FARMERS.find(x => String(x.id) === String(fid));
+    if(f) chooseFarmer(f);
+  }else{
+    picked = null;
+    $('fname').value = '';
+    $('finfo').style.display = 'none';
+    $('finfo').classList.remove('over');
+  }
+  $('wdate').value = $('wdate').value || localDate();
+  const sec = $('save').closest('section');
+  if(sec && sec.scrollIntoView) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+$('parcelnote-x').onclick = () => { setMapParcel(null); showToast('지도에서 고른 필지를 뺐어요.'); };
 
 async function startApp(user){
   stopApp();                       // 다시 로그인할 때 리스너가 여러 개 쌓이지 않게
@@ -844,6 +1027,7 @@ function startEdit(id){
 }
 function exitEdit(silent){
   editId = null;
+  setMapParcel(null);
   $('save').textContent = '일지에 기록';
   $('canceledit').style.display = 'none';
   $('editnote').hidden = true;
@@ -885,6 +1069,13 @@ $('save').addEventListener('click', async () => {
     etc: etc, memo: $('memo').value.trim(),
     total: base + etc, sub, self: base + etc - sub
   };
+  if(mapParcel){
+    entry.jibun = mapParcel.jibun || mapParcel.label || '';
+    if(Number.isFinite(Number(mapParcel.lat)) && Number.isFinite(Number(mapParcel.lng))){
+      entry.lat = Number(mapParcel.lat);
+      entry.lng = Number(mapParcel.lng);
+    }
+  }
 
   const btn = $('save');
   const wasEdit = editId;
@@ -899,6 +1090,7 @@ $('save').addEventListener('click', async () => {
       await addDoc(collection(db, 'entries'), entry);
     }
     exitEdit(true);
+    setMapParcel(null);
     $('fname').value = ''; picked = null;
     $('finfo').style.display = 'none'; $('finfo').classList.remove('over');
     $('area').value = ''; $('etc').value = ''; $('memo').value = '';
@@ -953,7 +1145,8 @@ function render(){
       : '일반방제';
     const r2 = esc(e.date) + ' · ' + supTxt
       + (Number(e.etc) > 0 ? ' · 기타 ' + won(e.etc) : '')
-      + (e.memo ? ' · ' + esc(e.memo) : '');
+      + (e.memo ? ' · ' + esc(e.memo) : '')
+      + (e.jibun ? ' · 📍 ' + esc(e.jibun) : '');
     const id = esc(e._id);
     const pending = e.createdAt ? '' : '<div class="pending">⏳ 올리는 중…</div>';
     return '<div class="entry">'
@@ -1384,6 +1577,22 @@ $('logoutbtn').onclick = async () => {
   try{ await signOut(auth); }catch(e){}
 };
 
+/* ══ 지도 화면과 이어주는 다리 ══
+   지도 스크립트(아래)가 농가대장·기록·입력 폼을 그대로 쓰도록 열어 준다. */
+window.SPRAY = {
+  farmers(){ return FARMERS; },
+  entries(){ return ENTRIES; },
+  farmerById(id){ return FARMER_BY_ID.get(String(id)) || FARMERS.find(f => String(f.id) === String(id)) || null; },
+  entriesOfFarmerById(id){
+    const f = FARMER_BY_ID.get(String(id)) || FARMERS.find(x => String(x.id) === String(id));
+    return f ? entriesOfFarmer(f) : [];
+  },
+  startEntryFromParcel(p, fid){ startEntryFromParcel(p, fid); },
+  toast(msg){ showToast(msg); },
+  signedIn(){ return signedIn; }
+};
+window.dispatchEvent(new Event('spray:ready'));
+
 /* ══ 시작 ══ */
 syncPest();
 if('serviceWorker' in navigator){
@@ -1403,6 +1612,462 @@ setTimeout(function(){
     + '<button onclick="location.reload()" style="margin-top:18px; min-height:52px; padding:0 26px; border:none; border-radius:12px; background:#1f5c3f; color:#fff; font-size:17px; font-weight:800;">다시 열기</button>'
     + '</div>';
 }, 14000);
+</script>
+<script>
+/* ══════════════════════════════════════════════════════════════
+   필지 지도 — 카카오맵 + 지적편집도
+   · 위성/일반 지도 위에 지적도(필지 경계·지번)를 겹쳐 봅니다
+   · 지도를 누르면 그 자리의 지번을 읽어 농가대장과 맞춰 봅니다
+   · 기록된 작업 필지는 색 핀으로 (완료·예정·지난 기록)
+   · 현장용 현재 위치 버튼
+   ══════════════════════════════════════════════════════════════ */
+(function(){
+'use strict';
+
+var JSKEY = 'cfcc552cf4ee73072f4ebf9b33d2f63c';
+var HOME = { lat: 37.1872, lng: 128.4655, level: 11 };   // 영월읍 (처음 열 때 중심)
+var GEO_KEY = 'spray:geo:v1', VIEW_KEY = 'spray:mapview:v1';
+
+var map = null, geocoder = null, ready = false, loadingP = null;
+var skyOn = true, jijukOn = true, jijukOnMap = false, recOn = true, farmOn = false;
+var pickOv = null, meOv = null, meCircle = null;
+var recOvs = [], farmOvs = [], recSeq = 0, farmSeq = 0;
+var cur = null;
+var geo = loadGeo();
+
+var $ = function(id){ return document.getElementById(id); };
+function esc(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
+function nospace(s){ return String(s == null ? '' : s).replace(/\s+/g, ''); }
+function num(n){ return Math.round(Number(n) || 0).toLocaleString('ko-KR'); }
+function todayStr(){
+  var d = new Date(), p = function(n){ return String(n).padStart(2, '0'); };
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+
+/* ── 탭 전환 ── */
+function goPane(p){
+  $('paneLog').classList.toggle('hidden', p !== 'log');
+  $('paneMap').classList.toggle('hidden', p !== 'map');
+  Array.prototype.forEach.call(document.querySelectorAll('#tabbar button'), function(b){
+    b.classList.toggle('on', b.dataset.pane === p);
+  });
+  if(p === 'map') ensureMap();
+}
+Array.prototype.forEach.call(document.querySelectorAll('#tabbar button'), function(b){
+  b.onclick = function(){ goPane(b.dataset.pane); };
+});
+
+/* ── 저장해 둔 값 ── */
+function loadGeo(){ try{ return JSON.parse(localStorage.getItem(GEO_KEY) || '{}') || {}; }catch(e){ return {}; } }
+var geoT = 0;
+function saveGeo(){ clearTimeout(geoT); geoT = setTimeout(function(){ try{ localStorage.setItem(GEO_KEY, JSON.stringify(geo)); }catch(e){} }, 400); }
+function loadView(){
+  try{ var v = JSON.parse(localStorage.getItem(VIEW_KEY) || 'null'); if(v && isFinite(v.lat) && isFinite(v.lng)) return v; }catch(e){}
+  return HOME;
+}
+function saveView(){
+  if(!map) return;
+  var c = map.getCenter();
+  try{ localStorage.setItem(VIEW_KEY, JSON.stringify({ lat: c.getLat(), lng: c.getLng(), level: map.getLevel() })); }catch(e){}
+}
+
+/* ── 카카오맵 SDK (지도 탭을 처음 열 때 불러온다) ── */
+function loadSDK(){
+  if(loadingP) return loadingP;
+  loadingP = new Promise(function(resolve, reject){
+    if(window.kakao && window.kakao.maps && window.kakao.maps.Map){ resolve(); return; }
+    var s = document.createElement('script');
+    s.src = 'https://dapi.kakao.com/v2/maps/sdk.js?appkey=' + JSKEY + '&autoload=false&libraries=services';
+    s.async = true;
+    s.onload = function(){ try{ kakao.maps.load(function(){ resolve(); }); }catch(e){ reject(e); } };
+    s.onerror = function(){ reject(new Error('sdk-load')); };
+    document.head.appendChild(s);
+  });
+  return loadingP;
+}
+
+function ensureMap(){
+  if(ready){ if(map) map.relayout(); return; }
+  var box = $('map');
+  if(!loadingP) box.innerHTML = '<div class="mapfail">지도를 불러오는 중…</div>';
+  loadSDK().then(function(){
+    box.innerHTML = '';
+    var v = loadView();
+    map = new kakao.maps.Map(box, { center: new kakao.maps.LatLng(v.lat, v.lng), level: v.level || 11 });
+    map.addControl(new kakao.maps.ZoomControl(), kakao.maps.ControlPosition.RIGHT);
+    geocoder = new kakao.maps.services.Geocoder();
+    ready = true;
+    applyBase();
+    applyJijuk();
+    kakao.maps.event.addListener(map, 'click', onMapClick);
+    kakao.maps.event.addListener(map, 'idle', function(){
+      saveView();
+      if(farmOn) drawFarms();
+    });
+    drawRecords();
+  }).catch(function(){
+    box.innerHTML = '<div class="mapfail"><div>지도를 불러오지 못했어요.<br>인터넷 연결을 확인한 뒤 다시 열어 주세요.<br><br>'
+      + '<button onclick="location.reload()" style="margin-top:6px;min-height:48px;padding:0 22px;border:none;border-radius:12px;background:#1f5c3f;color:#fff;font-size:16px;font-weight:800;font-family:inherit;">다시 열기</button></div></div>';
+  });
+}
+
+function applyBase(){
+  if(!ready) return;
+  map.setMapTypeId(skyOn ? kakao.maps.MapTypeId.SKYVIEW : kakao.maps.MapTypeId.ROADMAP);
+}
+function applyJijuk(){
+  if(!ready) return;
+  if(jijukOn && !jijukOnMap){ map.addOverlayMapTypeId(kakao.maps.MapTypeId.USE_DISTRICT); jijukOnMap = true; }
+  else if(!jijukOn && jijukOnMap){ map.removeOverlayMapTypeId(kakao.maps.MapTypeId.USE_DISTRICT); jijukOnMap = false; }
+}
+
+$('cSky').onclick = function(){ skyOn = !skyOn; $('cSky').classList.toggle('on', skyOn); applyBase(); };
+$('cJijuk').onclick = function(){ jijukOn = !jijukOn; $('cJijuk').classList.toggle('on', jijukOn); applyJijuk(); };
+$('cRec').onclick = function(){ recOn = !recOn; $('cRec').classList.toggle('on', recOn); drawRecords(); };
+$('cFarm').onclick = function(){ farmOn = !farmOn; $('cFarm').classList.toggle('on', farmOn); drawFarms(); };
+$('ms-close').onclick = function(){ $('msheet').classList.add('hidden'); };
+
+function sheet(title, html){
+  $('ms-title').textContent = title || '';
+  $('ms-body').innerHTML = html || '';
+  $('msheet').classList.remove('hidden');
+}
+
+/* ── 핀 하나 ── */
+function addPin(pos, cls, label, onclick){
+  var el = document.createElement('div');
+  el.className = cls;
+  el.innerHTML = '<div class="d"></div>' + (label ? '<div class="l">' + esc(label) + '</div>' : '');
+  el.style.cursor = 'pointer';
+  if(onclick) el.onclick = onclick;
+  var ov = new kakao.maps.CustomOverlay({
+    position: new kakao.maps.LatLng(pos.lat, pos.lng),
+    content: el, yAnchor: 1, zIndex: 3
+  });
+  ov.setMap(map);
+  return ov;
+}
+
+/* ── 지도 누르면: 지번 읽기 → 농가 매칭 ── */
+var clickSeq = 0;
+function onMapClick(e){
+  var ll = e.latLng;
+  var seq = ++clickSeq;
+  cur = null;
+  if(pickOv) pickOv.setMap(null);
+  var el = document.createElement('div');
+  el.className = 'rpin pick';
+  el.innerHTML = '<div class="d"></div>';
+  pickOv = new kakao.maps.CustomOverlay({ position: ll, content: el, yAnchor: .5, zIndex: 5 });
+  pickOv.setMap(map);
+  sheet('', '<div class="mnote">지번을 읽는 중…</div>');
+
+  geocoder.coord2address(ll.getLng(), ll.getLat(), function(res, status){
+    if(seq !== clickSeq) return;
+    var a = (status === kakao.maps.services.Status.OK && res && res[0]) ? res[0] : null;
+    if(!a || !a.address){
+      sheet('', '<div class="mnote">이 자리의 지번을 읽지 못했어요.<br>지도를 조금 더 확대해서 다시 눌러 주세요.</div>');
+      return;
+    }
+    geocoder.coord2RegionCode(ll.getLng(), ll.getLat(), function(r2, st2){
+      if(seq !== clickSeq) return;
+      var b = null;
+      if(st2 === kakao.maps.services.Status.OK && r2){
+        for(var i = 0; i < r2.length; i++){ if(r2[i].region_type === 'B'){ b = r2[i]; break; } }
+        if(!b) b = r2[0];
+      }
+      cur = makeParcel(ll, a, b);
+      openParcel(cur);
+    });
+  });
+}
+
+function makeParcel(ll, a, b){
+  var ad = a.address || {};
+  var main = ad.main_address_no || '';
+  var sub = ad.sub_address_no || '';
+  var mountain = (ad.mountain_yn === 'Y');
+  var eup = (b && b.region_3depth_name) || ad.region_3depth_name || '';
+  var ri = (b && b.region_4depth_name) || '';
+  var numTxt = main ? (sub ? main + '-' + sub : main) : '';
+  var label = (ri || eup) + ' ' + (mountain ? '산 ' : '') + numTxt;
+  if(!numTxt) label = ad.address_name || (eup + ' ' + ri);
+  return {
+    lat: ll.getLat(), lng: ll.getLng(),
+    eup: eup, ri: ri, mountain: mountain,
+    main: main, sub: sub, num: numTxt,
+    label: label.replace(/\s+/g, ' ').trim(),
+    full: ad.address_name || ''
+  };
+}
+
+function firstJibun(txt){
+  var s = nospace(txt).replace(/^산/, '');
+  var m = s.match(/^(\d+)(?:-(\d+))?/);
+  return m ? { main: m[1], sub: m[2] || '' } : null;
+}
+
+function matchFarmers(p){
+  var S = window.SPRAY;
+  var out = { exact: [], bun: [], ri: [] };
+  if(!S || !p) return out;
+  var list = S.farmers() || [];
+  var eup = nospace(p.eup), ri = nospace(p.ri);
+  var inRi = list.filter(function(f){ return nospace(f.eup) === eup && nospace(f.ri) === ri; });
+  var rest = [];
+  inRi.forEach(function(f){
+    var j = firstJibun(f.jibun);
+    if(!j){ rest.push(f); return; }
+    var jt = j.main + (j.sub ? '-' + j.sub : '');
+    if(jt === p.num) out.exact.push(f);
+    else if(j.main === p.main) out.bun.push(f);
+    else rest.push(f);
+  });
+  out.ri = rest;
+  return out;
+}
+
+function pickBtn(f, primary){
+  var sub = [f.eup, f.ri, f.jibun, (f.ok != null && f.ok !== '') ? '확정 ' + num(f.ok) + '평' : ''].filter(Boolean).join(' · ');
+  return '<button type="button" class="mpick' + (primary ? ' primary' : '') + '" data-fid="' + esc(f.id || f._id) + '">'
+    + '<b>' + esc(f.name) + '</b><small>' + esc(sub) + '</small></button>';
+}
+
+function openParcel(p){
+  var m = matchFarmers(p);
+  var title = (p.ri || p.eup || '고른 자리') + ' ' + (p.mountain ? '산 ' : '') + (p.num || '');
+  var html = p.full ? '<div class="msub">' + esc(p.full) + '</div>' : '';
+  if(m.exact.length){
+    html += '<span class="mtag">농가대장에서 찾았어요</span>';
+    html += '<div class="picks">' + m.exact.map(function(f){ return pickBtn(f, true); }).join('') + '</div>';
+  }else if(m.bun.length){
+    html += '<span class="mtag">같은 본번 농가</span>';
+    html += '<div class="picks">' + m.bun.slice(0, 5).map(function(f){ return pickBtn(f, true); }).join('') + '</div>';
+  }else if(m.ri.length){
+    html += '<span class="mtag warn">이 지번은 대장에 없어요</span>';
+    html += '<div class="mnote">' + esc(p.ri || p.eup) + ' 농가 ' + m.ri.length + '곳 중에서 골라 주세요.</div>';
+    html += '<div class="picks">' + m.ri.slice(0, 8).map(function(f){ return pickBtn(f, false); }).join('') + '</div>';
+  }else{
+    html += '<span class="mtag warn">이 리의 농가를 대장에서 못 찾았어요</span>';
+  }
+  html += '<div class="macts">'
+    + '<button type="button" data-act="new">✏️ 새 농가로 기록</button>'
+    + (m.exact.length ? '<button type="button" class="solid" data-act="best">📔 ' + esc(m.exact[0].name) + ' 일지 쓰기</button>' : '')
+    + '</div>';
+  sheet(title, html);
+  var body = $('ms-body');
+  Array.prototype.forEach.call(body.querySelectorAll('.mpick'), function(b){
+    b.onclick = function(){ useFarmer(b.dataset.fid); };
+  });
+  var best = body.querySelector('[data-act="best"]');
+  if(best) best.onclick = function(){ useFarmer(m.exact[0].id); };
+  var nw = body.querySelector('[data-act="new"]');
+  if(nw) nw.onclick = function(){ jumpToForm(p, null); };
+}
+
+function useFarmer(fid){
+  var S = window.SPRAY;
+  var f = S && fid ? S.farmerById(fid) : null;
+  if(!f){ jumpToForm(cur, null); return; }
+  jumpToForm(cur, f);
+}
+
+function jumpToForm(p, f){
+  var S = window.SPRAY;
+  if(!S) return;
+  var parcel = p ? {
+    jibun: p.label || p.jibun || '', label: p.label || p.jibun || '',
+    lat: p.lat, lng: p.lng
+  } : null;
+  S.startEntryFromParcel(parcel, f ? String(f.id || f._id) : null);
+  $('msheet').classList.add('hidden');
+  goPane('log');
+  S.toast(f ? (f.name + ' 농가로 일지를 씁니다') : (parcel ? '지도에서 고른 필지로 일지를 씁니다' : '일지를 씁니다'));
+}
+
+/* ── 기록 핀 ── */
+function statusOf(d){
+  var t = todayStr();
+  if(!d) return 'old';
+  if(String(d) > t) return 'plan';
+  if(String(d).slice(0, 4) === t.slice(0, 4)) return 'done';
+  return 'old';
+}
+function groupEntries(){
+  var S = window.SPRAY;
+  var by = {};
+  if(!S) return [];
+  (S.entries() || []).forEach(function(e){
+    var k = String(e.fid || ('n:' + e.name) || '');
+    if(!k) return;
+    if(!by[k]) by[k] = { key: k, fid: e.fid, name: e.name, entries: [] };
+    by[k].entries.push(e);
+  });
+  return Object.keys(by).map(function(k){ return by[k]; });
+}
+
+function geocodeFarmer(f){
+  return new Promise(function(resolve){
+    var id = String(f.id || f._id || '');
+    if(!id) return resolve(null);
+    if(geo[id]) return resolve(geo[id]);
+    var j = firstJibun(f.jibun);
+    var q = '';
+    if(f.ri && j){ q = '강원특별자치도 영월군 ' + f.eup + ' ' + f.ri + ' ' + j.main + (j.sub ? '-' + j.sub : ''); }
+    else if(f.eup && f.addr){ q = '강원특별자치도 영월군 ' + f.eup + ' ' + String(f.addr).replace(/(\D)(\d)/, '$1 $2'); }
+    if(!q) return resolve(null);
+    geocoder.addressSearch(q, function(res, status){
+      if(status === kakao.maps.services.Status.OK && res && res[0]){
+        var o = { lat: +res[0].y, lng: +res[0].x };
+        geo[id] = o; saveGeo();
+        resolve(o);
+      }else{
+        resolve(null);
+      }
+    });
+  });
+}
+
+function drawRecords(){
+  var seq = ++recSeq;
+  recOvs.forEach(function(o){ o.setMap(null); });
+  recOvs = [];
+  if(!ready || !recOn || !window.SPRAY) return;
+  var groups = groupEntries();
+  if(!groups.length) return;
+  (async function(){
+    for(var i = 0; i < groups.length; i++){
+      var g = groups[i];
+      var pos = null;
+      var w = g.entries.filter(function(e){ return e.lat && e.lng; })[0];
+      if(w){ pos = { lat: +w.lat, lng: +w.lng }; }
+      else{
+        var f = g.fid ? window.SPRAY.farmerById(g.fid) : null;
+        if(f) pos = await geocodeFarmer(f);
+      }
+      if(seq !== recSeq) return;
+      if(!pos) continue;
+      var latest = g.entries.slice().sort(function(a, b){ return String(b.date || '').localeCompare(String(a.date || '')); })[0];
+      var st = statusOf(latest.date);
+      recOvs.push(addPin(pos, 'rpin ' + st, (g.name || '') + ' ' + String(latest.date || '').slice(5), (function(g, pos){
+        return function(){
+          var f2 = g.fid ? window.SPRAY.farmerById(g.fid) : null;
+          openFarmer(f2, g, pos);
+        };
+      })(g, pos)));
+    }
+  })();
+}
+
+function openFarmer(f, g, pos){
+  var S = window.SPRAY;
+  if(!S) return;
+  if(!f){ f = { name: g ? g.name : '', eup: '', ri: '', jibun: '' }; }
+  var es = g ? g.entries : S.entriesOfFarmerById(f.id || f._id);
+  var sub = [f.coop, f.eup, f.ri, f.jibun, (f.ok != null && f.ok !== '' && isFinite(Number(f.ok))) ? '확정 ' + num(f.ok) + '평' : '', f.crop]
+    .filter(Boolean).join(' · ');
+  var html = '<div class="msub">' + esc(sub) + '</div>';
+  var recent = (es || []).slice().sort(function(a, b){ return String(b.date || '').localeCompare(String(a.date || '')); }).slice(0, 3);
+  if(recent.length){
+    html += '<span class="mtag">기록 ' + es.length + '건</span><div class="mnote">'
+      + recent.map(function(e){
+          return esc(e.date || '') + ' · ' + esc(e.crop || '') + ' ' + num(e.area) + '평' + (e.sup === 'Y' ? ' (지원)' : '') + (e.jibun ? ' · 📍 ' + esc(e.jibun) : '');
+        }).join('<br>')
+      + '</div>';
+  }else{
+    html += '<span class="mtag">아직 기록이 없어요</span>';
+  }
+  html += '<div class="macts"><button type="button" class="solid" data-act="write">📔 일지 쓰기</button></div>';
+  sheet(f.name || '농가', html);
+  $('ms-body').querySelector('[data-act="write"]').onclick = (function(f, pos){
+    return function(){
+      var p = null;
+      if(cur) p = cur;
+      else if(pos) p = { label: [f.ri || f.eup, (firstJibun(f.jibun) || {}).main || ''].filter(Boolean).join(' '), lat: pos.lat, lng: pos.lng };
+      else p = { label: [f.eup, f.ri, f.jibun].filter(Boolean).join(' ') || '', lat: null, lng: null };
+      jumpToForm(p, f);
+    };
+  })(f, pos);
+}
+
+/* ── 농가 전체 점 (필요할 때만) ── */
+function drawFarms(){
+  var seq = ++farmSeq;
+  farmOvs.forEach(function(o){ o.setMap(null); });
+  farmOvs = [];
+  if(!ready || !farmOn || !window.SPRAY) return;
+  var list = (window.SPRAY.farmers() || []).filter(function(f){ return (f.ri && f.jibun) || (f.addr && f.eup); });
+  if(!list.length) return;
+  var i = 0, done = 0, miss = 0;
+  var workers = [];
+  for(var w = 0; w < 5; w++){
+    workers.push((async function(){
+      while(i < list.length){
+        var f = list[i++];
+        var p = await geocodeFarmer(f);
+        if(seq !== farmSeq) return;
+        done++;
+        if(!p){ miss++; continue; }
+        farmOvs.push(addPin(p, 'rpin farm', '', (function(f, p){ return function(){ openFarmer(f, null, p); }; })(f, p)));
+        if(done % 25 === 0) window.SPRAY.toast('농가 표시 ' + done + '/' + list.length);
+      }
+    })());
+  }
+  Promise.all(workers).then(function(){
+    if(seq !== farmSeq || !farmOn) return;
+    window.SPRAY.toast('농가 ' + (list.length - miss) + '곳을 표시했어요');
+  });
+}
+
+/* ── 현재 위치 ── */
+function showMe(ll, acc){
+  if(!meOv){
+    var el = document.createElement('div');
+    el.className = 'rpin me';
+    el.innerHTML = '<div class="d"></div>';
+    meOv = new kakao.maps.CustomOverlay({ position: ll, content: el, yAnchor: .5, zIndex: 7 });
+    meCircle = new kakao.maps.Circle({
+      center: ll, radius: 30, strokeWeight: 1, strokeColor: '#1a73e8', strokeOpacity: .6,
+      fillColor: '#1a73e8', fillOpacity: .12
+    });
+  }
+  meOv.setPosition(ll);
+  meOv.setMap(map);
+  meCircle.setPosition(ll);
+  meCircle.setRadius(Math.max(20, acc || 30));
+  meCircle.setMap(map);
+}
+
+$('mLocate').onclick = function(){
+  var b = $('mLocate');
+  if(!navigator.geolocation){ window.SPRAY && window.SPRAY.toast('이 브라우저에서는 위치를 쓸 수 없어요.'); return; }
+  if(!ready){ ensureMap(); window.SPRAY && window.SPRAY.toast('지도를 먼저 불러오는 중이에요.'); return; }
+  b.classList.add('busy');
+  navigator.geolocation.getCurrentPosition(function(p){
+    b.classList.remove('busy');
+    var ll = new kakao.maps.LatLng(p.coords.latitude, p.coords.longitude);
+    map.setCenter(ll);
+    if(map.getLevel() > 5) map.setLevel(5);
+    showMe(ll, p.coords.accuracy);
+    window.SPRAY && window.SPRAY.toast('현재 위치로 이동했어요');
+  }, function(err){
+    b.classList.remove('busy');
+    var msg = '위치를 잡지 못했어요.';
+    if(err && err.code === 1) msg = '위치 권한이 꺼져 있어요. 브라우저 설정에서 위치를 허용해 주세요.';
+    else if(err && err.code === 3) msg = '위치를 잡는 데 시간이 걸리고 있어요. 하늘이 보이는 곳에서 다시 눌러 주세요.';
+    window.SPRAY && window.SPRAY.toast(msg);
+  }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 20000 });
+};
+
+/* ── 시작 ── */
+function boot(){
+  goPane('log');
+  if(location.hash === '#map') goPane('map');
+}
+if(window.SPRAY) boot();
+else window.addEventListener('spray:ready', boot, { once: true });
+
+})();
 </script>
 </body>
 </html>
