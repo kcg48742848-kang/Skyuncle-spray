@@ -1823,18 +1823,29 @@ function addPin(pos, cls, label, onclick){
    ══════════════════════════════════════════════════════════════ */
 function normQ(s){ return String(s == null ? '' : s).replace(/[,\u00b7]/g, ' ').replace(/\s+/g, ' ').trim(); }
 
-/* 사용자가 친 검색어를 실제로 찾아볼 쿼리들로 (영월 보정) */
+/* 사용자가 친 검색어를 실제로 찾아볼 쿼리들로 (영월 보정 + 산 빠뜨린 경우) */
 function searchQueries(q){
   var t = normQ(q), out = [];
   function add(v){ v = normQ(v); if(v && out.indexOf(v) < 0) out.push(v); }
   if(!t) return out;
-  if(/영월/.test(t)){ add(t); }
-  else if(/강원/.test(t)){ add(t); add('영월군 ' + t); }
-  else{
-    add('영월군 ' + t);                       // 우리 동네가 영월이라 먼저 붙여 보고
-    add('강원특별자치도 영월군 ' + t);        // 안 되면 정식 명칭으로
-    add(t);                                   // 그래도 안 되면 친 그대로
+
+  /* 지번에 붙는 '산'을 빼먹거나 반대로 붙였을 때 한 번씩 더 시도한다 */
+  function variants(s){
+    var v = [s];
+    if(/\d/.test(s) && !/로|길|번/.test(s)){
+      if(/산\s*\d/.test(s)) v.push(s.replace(/산\s+(\d)/, '$1'));
+      else v.push(s.replace(/(\d)/, '산 $1'));
+    }
+    return v;
   }
+
+  var prefixes;
+  if(/영월/.test(t)) prefixes = [''];
+  else if(/강원/.test(t)) prefixes = ['', '영월군 '];
+  else prefixes = ['영월군 ', '강원특별자치도 영월군 ', ''];   // 우리 동네가 영월이라 먼저 붙여 보고
+  prefixes.forEach(function(pre){
+    variants(pre + t).forEach(add);
+  });
   return out;
 }
 
@@ -1876,10 +1887,8 @@ function hitFromAddr(d){
   var isRoad = (String(d.address_type || '').indexOf('ROAD') === 0);
   p.kind = isRoad ? 'road' : 'jibun';
   p.road = rd.address_name ? (rd.address_name + (rd.building_name ? ' (' + rd.building_name + ')' : '')) : '';
-  if(isRoad){
-    p.label = normQ(rd.building_name || rd.address_name) || p.label;
-    if(!p.full) p.full = rd.address_name || '';
-  }
+  /* 도로명 주소로 찾아도 제목은 지번을 쓴다 — 필지를 알아보는 건 지번이라서 */
+  if(isRoad && !p.label) p.label = normQ(rd.address_name || '');
   if(!p.label) p.label = normQ(rd.address_name || d.address_name || '');
   return p;
 }
@@ -1944,7 +1953,7 @@ function applyHit(h){
   var ll = new kakao.maps.LatLng(h.lat, h.lng);
   markPick(ll);
   map.setCenter(ll);
-  map.setLevel(h.num ? 3 : (h.kind === 'place' ? 3 : 6));   // 지번이 있으면 필지 경계가 보이는 만큼
+  map.setLevel(h.num ? 2 : (h.kind === 'place' ? 3 : 6));   // 30m — 지적도에 필지 경계와 지번이 보이는 만큼
   hideHits();
   try{ $('mq').blur(); }catch(e){}
   openParcel(h);
