@@ -2072,6 +2072,7 @@ function matchFarmers(p){
   if(!S || !p) return out;
   var list = S.farmers() || [];
   var eup = nospace(p.eup), ri = nospace(p.ri);
+  if(!eup && !ri) return out;        // 리를 모르면(도로명·장소만 찾은 경우) 대장과 맞춰볼 수 없다 — 엉뚱한 농가가 나오지 않게
   var inRi = list.filter(function(f){ return nospace(f.eup) === eup && nospace(f.ri) === ri; });
   var rest = [];
   inRi.forEach(function(f){
@@ -2107,7 +2108,7 @@ function openParcel(p){
   var title = p.label || normQ((p.ri || p.eup || '고른 자리') + ' ' + (p.mountain ? '산 ' : '') + (p.num || ''));
   var html = '';
   if(p.full && normQ(p.full) !== normQ(title)) html += '<div class="msub">' + esc(p.full) + '</div>';
-  if(p.road && normQ(p.road) !== normQ(p.full)) html += '<div class="msub">🛣 ' + esc(p.road) + '</div>';
+  if(p.road && normQ(p.road) !== normQ(p.full) && normQ(p.road) !== normQ(title)) html += '<div class="msub">🛣 ' + esc(p.road) + '</div>';
 
   var g = guideHref(p.lat, p.lng, p.label || p.full);
   if(g) html += '<a class="mgo" href="' + esc(g) + '" target="_blank" rel="noopener">🧭 길안내</a>';
