@@ -410,7 +410,7 @@ import {
   sendPasswordResetEmail, setPersistence, browserLocalPersistence
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 import {
-  initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager,
+  initializeFirestore, getFirestore, persistentLocalCache, persistentSingleTabManager,
   collection, doc, addDoc, deleteDoc, onSnapshot, getDocs, query, orderBy, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
@@ -429,7 +429,7 @@ const auth = getAuth(fbApp);
 let db;
 try{
   db = initializeFirestore(fbApp, {
-    localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+    localCache: persistentLocalCache({ tabManager: persistentSingleTabManager({ forceOwnership: false }) })
   });
 }catch(e){
   // 오프라인 캐시를 못 켜는 브라우저(사생활 보호 모드 등)에서는 기본 방식으로
@@ -593,15 +593,20 @@ function loadFarmers(){
 }
 
 let watchTries = 0;
+let entrySig = null;
 function watchEntries(){
   const q = query(collection(db, 'entries'), orderBy('date', 'desc'));
   unsubEntries = onSnapshot(q, { includeMetadataChanges: true }, (snap) => {
     watchTries = 0;
     fromCache = snap.metadata.fromCache;
     hasPending = snap.metadata.hasPendingWrites || snap.docs.some(d => d.metadata.hasPendingWrites);
-    ENTRIES = snap.docs.map(d => Object.assign({ _id: d.id }, d.data()))
-      .sort((a, b) => (String(b.date || '') + ' ' + String(b.createdAt ? 'z' : '')).localeCompare(String(a.date || '') + ' ' + String(a.createdAt ? 'z' : '')));
-    render();
+    const sig = snap.docs.map(d => d.id + (d.metadata.hasPendingWrites ? '!' : '')).join('|');
+    if(sig !== entrySig){
+      entrySig = sig;
+      ENTRIES = snap.docs.map(d => Object.assign({ _id: d.id }, d.data()))
+        .sort((a, b) => (String(b.date || '') + ' ' + String(a.createdAt ? 'z' : '')).localeCompare(String(a.date || '') + ' ' + String(a.createdAt ? 'z' : '')));
+      render();
+    }
     netChanged();
   }, (err) => {
     // 새 탭·토큰 갱신 직후 잠깐 거절되는 경우가 있어 몇 번 다시 붙인다
@@ -628,7 +633,7 @@ function netChanged(){
     bar.classList.add('off');
     txt.textContent = navigator.onLine === false
       ? '오프라인 — 지금 적은 기록은 연결되면 올라가요'
-      : '서버 연결 대기 중…';
+      : '기록 불러오는 중…';
     return;
   }
   bar.classList.remove('off');
